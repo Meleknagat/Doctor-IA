@@ -1,19 +1,22 @@
 # QA report
 
-Date: 2026-12-08 · Build: development checkout (no git history yet) · Tester: automated suites plus manual checks in the in-app browser.
+Date: 2026-12-08 · Build: development checkout on `feat/medverse-2027-foundation` · Tester: automated suites plus manual checks in the in-app browser.
 
 ## Summary
 
 | Suite | Scope | Result |
 |---|---|---|
-| Backend unit + API (`pytest`) | Safety rules (FR/EN/AR/Derja phrasing, negation, halting), interview engine, RAG attribution, patient/clinician/admin permissions, report share/review/revoke, care relationships, organization review and no-data-access boundaries, secure messaging, migrations, document parsing and encryption at rest, export/delete, retention purge, voice consent gate, WAV decoding, **real Whisper transcription of a French clip** | **91 / 91 pass** |
-| TypeScript (`tsc --noEmit`) | Whole frontend, including clinician and pharmacy dashboards, messaging, care-team filtering, and organization request/review UI | clean |
+| Backend unit + API (`pytest`) | Safety rules (FR/EN/AR/Derja phrasing, negation, halting), interview engine, RAG attribution, patient/clinician/pharmacy/admin permissions, pending clinician approval gates, report share/review/revoke, care relationships, organization review and no-data-access boundaries, secure messaging, migrations, document parsing and encryption at rest, export/delete, retention purge, voice consent gate, WAV decoding, **real Whisper transcription of a French clip** | **93 / 93 pass** |
+| TypeScript (`npm run typecheck`) | Whole frontend, including clinician applicant registration/resubmission, admin clinician-review decisions, approval-gated routes, clinician and pharmacy dashboards, messaging, care-team filtering, and organization request/review UI | clean (current) |
 | Production build (`next build`) | Current build; 25 static pages, including `/organizations`, `/doctor-portal`, `/pharmacy-portal`, and `/messages` | **Succeeds** |
 | Browser e2e, dev server (`npx playwright test`) | Earlier full 31-test suite on the version before recent dashboard/messaging additions | **31 / 31 pass** |
 | Browser e2e, production build with CSP (`E2E_PROD=1`) | Earlier full 31-test suite before recent dashboard/messaging additions | **31 / 31 pass**; current full production browser rerun not done |
-| Focused routes, organizations, and messaging (`npx playwright test e2e/routes.spec.ts e2e/organizations.spec.ts e2e/messages.spec.ts`) | Clinician cockpit/3D stage, pharmacy workspace, organization request/review, secure patient-clinician message exchange, consent notice and revocation | **10 / 10 pass** |
+| Focused routes, organizations, and messaging (`npx playwright test e2e/routes.spec.ts e2e/organizations.spec.ts e2e/messages.spec.ts`) | Earlier clinician cockpit/3D stage, pharmacy workspace, organization request/review, secure patient-clinician message exchange, consent notice and revocation | **10 / 10 pass** |
 | Focused routes, organizations, and messaging, production build with CSP (`E2E_PROD=1`, `NEXT_DIST_DIR=.next-prod`) | Same focused browser flows against the standalone production build configured to proxy to the isolated E2E API | **10 / 10 pass** |
 | Mobile route sweep (`npx playwright test e2e/mobile.spec.ts`) | 15 patient routes and 3 public pages on Pixel 7 emulation, including `/messages` and `/pharmacy-portal` | **3 / 3 pass** |
+| Current role routes (`npx playwright test e2e/routes.spec.ts`) | Patient and clinician route access, pharmacy and clinician-applicant signup, admin review/approval/suspension, and applicant resubmission | **10 / 10 pass** |
+| Current pharmacy/clinician focused browser selection | Patient denial, pharmacy registration, pending clinician redirect/lock, and mobile pharmacy layout | **4 / 4 pass** |
+| Clinician review API (`pytest -q tests/test_api.py::test_clinician_verification_is_admin_managed_and_audited`) | Admin list exposes applicant name/email and current internal-review status | **1 / 1 pass** |
 
 Not run for the current phased changes: Docker build, PostgreSQL, Firefox/Safari, physical phones, a real microphone, screen readers (see [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)).
 
@@ -23,7 +26,7 @@ Each test fails on any uncaught page error, console error, or failed request (4x
 
 | Area | Test | Checks |
 |---|---|---|
-| Routes | `routes.spec` | Public pages signed out (`/`, `/auth`, `/emergency`); signed-out redirect to sign-in; patient routes including the pharmacy workspace; clinician routes including the 3D cockpit and patient-authorized summary panel; admin console with each of its 5 tabs; patients redirected away from clinician/admin pages (API also 403); UI registration with weak-password refusal → onboarding consent (core required) → dashboard |
+| Routes | `routes.spec` | Public pages signed out (`/`, `/auth`, `/emergency`); signed-out redirect to sign-in; patient routes; clinician routes including the 3D cockpit and patient-authorized summary panel; pending clinician is routed to a limited status workspace and refused clinical APIs; pharmacy and clinician-applicant registration; admin console with each of its 6 tabs and clinician approval/suspension; suspended clinician resubmits and remains locked pending review; patient-to-clinical route denial; patient registration with consent onboarding |
 | Landing avatar | `consultation.spec` | 3D clinic renders; "Écouter Nour" drives the avatar to SPEAKING with non-zero viseme weights |
 | Consultation | `consultation.spec` | Persona + language → cinematic transition → spoken opener with the not-a-doctor disclosure → text turns → PROCESSING/SPEAKING states → finish → assessment with MedlinePlus attribution → report → PDF download → share with the demo clinician → clinician must comment before approving → approval visible to patient → revoke removes clinician access (404) |
 | Safety | `consultation.spec` | French red-flag sentence → full-screen takeover; Escape does not dismiss; `tel:190`; acknowledgement; consultation halted; report still possible |
@@ -58,6 +61,8 @@ Each test fails on any uncaught page error, console error, or failed request (4x
 | 16 | Selecting a dependent could display the account owner's self-profile grants in that context | Filtered relationship rows to the selected profile; dependent warning and disabled grants remain, with a focused Playwright regression check |
 | 17 | Clinician report history could remain available after its share was revoked | History access now requires an active share grant; a backend regression assertion covers revocation |
 | 18 | Production browser tests used `next start` despite `output: standalone`, and the standalone bundle lacked copied static/public assets | Launch the generated standalone server and stage the assets; the earlier full CSP suite passed 31/31, and the current focused production suite passes 10/10 |
+| 19 | Tab controls inside registration forms defaulted to submit, creating failed account-registration requests | Set tab buttons to `type="button"`; pharmacy registration E2E now passes |
+| 20 | A pending clinician applicant could use clinician-role API routes without approval checks | Require internal approval for clinical review APIs and report access; filter unapproved clinicians from discovery/sharing; pending/suspended access tests pass |
 
 Earlier in development (before this QA pass), manual testing in the in-app browser found and fixed:
 - the 3D stage rendering at zero height;

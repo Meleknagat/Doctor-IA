@@ -25,6 +25,93 @@ def test_register_requires_strong_password(app):
     assert r.status_code == 422
 
 
+def test_pharmacy_registration_creates_pending_organization_and_no_patient_profile(app):
+    from tests.conftest import make_client
+
+    client = make_client(app)
+    missing_name = client.post(
+        "/api/auth/register",
+        json={
+            "email": "missing-pharmacy@test.local",
+            "password": "Strong-Pass-123",
+            "display_name": "Pharmacy owner",
+            "role": "pharmacy",
+        },
+    )
+    assert missing_name.status_code == 422
+    assert missing_name.json()["detail"] == "organization_name_required"
+
+    registered = client.post(
+        "/api/auth/register",
+        json={
+            "email": "pharmacy@test.local",
+            "password": "Strong-Pass-123",
+            "display_name": "Pharmacy owner",
+            "role": "pharmacy",
+            "organization_name": "Example pharmacy",
+        },
+    )
+    assert registered.status_code == 200, registered.text
+    assert registered.json()["user"]["role"] == "pharmacy"
+    assert registered.json()["consent_required"] is False
+
+    me = client.get("/api/me")
+    assert me.status_code == 200
+    assert me.json()["profiles"] == []
+    assert me.json()["consent_required"] is False
+    organizations = client.get("/api/me/organizations")
+    assert organizations.status_code == 200
+    assert len(organizations.json()) == 1
+    organization = organizations.json()[0]
+    assert organization["name"] == "Example pharmacy"
+    assert organization["kind"] == "pharmacy"
+    assert organization["review_state"] == "pending_review"
+    assert organization["review_basis"] == "administrative_only"
+    assert "not external legal or entity verification" in organization["notice"]
+
+    assert client.get("/api/profiles").status_code == 403
+    assert client.post(
+        "/api/profiles",
+        json={"display_name": "Unauthorized patient profile"},
+    ).status_code == 403
+    assert client.post(
+        "/api/consultations",
+        json={"profile_id": "unowned-profile", "language": "en"},
+    ).status_code == 403
+    assert client.get("/api/review/queue").status_code == 403
+    assert client.get("/api/admin/users").status_code == 403
+
+
+def test_clinician_registration_is_pending_and_has_no_clinical_access(app):
+    from tests.conftest import make_client
+
+    client = make_client(app)
+    registered = client.post(
+        "/api/auth/register",
+        json={
+            "email": "clinician-registration@test.local",
+            "password": "Strong-Pass-123",
+            "display_name": "Clinician applicant",
+            "role": "clinician",
+        },
+    )
+    assert registered.status_code == 200, registered.text
+    assert registered.json()["user"]["role"] == "clinician"
+    assert registered.json()["consent_required"] is False
+    assert client.get("/api/me").json()["profiles"] == []
+    verification = client.get("/api/me/clinician-verification")
+    assert verification.status_code == 200
+    assert verification.json()["status"] == "pending_review"
+    assert verification.json()["review_basis"] == "administrative_only"
+    assert client.get("/api/review/queue").status_code == 403
+    assert client.get("/api/review/stats").status_code == 403
+    assert client.get("/api/clinician/care-relationships").status_code == 403
+    assert all(
+        clinician["id"] != registered.json()["user"]["id"]
+        for clinician in client.get("/api/clinicians").json()
+    )
+
+
 def test_unauthenticated_is_rejected(app):
     from tests.conftest import make_client
 
@@ -81,7 +168,7 @@ def test_organization_request_membership_and_admin_review_are_metadata_only(new_
     ).status_code == 403
     admin_list = admin.get("/api/admin/organizations")
     assert admin_list.status_code == 200
-    assert [row["id"] for row in admin_list.json()] == [organization["id"]]
+    assert organization["id"] in {row["id"] for row in admin_list.json()}
 
     review_url = f"/api/admin/organizations/{organization['id']}/review"
     assert admin.post(review_url, json={"decision": "suspend"}).status_code == 409
@@ -172,16 +259,27 @@ def test_clinician_verification_is_admin_managed_and_audited(new_user):
     assert other_clinician.post(
         f"/api/admin/clinician-verifications/{clinician_id}/review", json={"decision": "approve"}
     ).status_code == 403
-    assert admin.get("/api/admin/clinician-verifications").json() == []
+    assert all(
+        row["clinician_user_id"] != clinician_id
+        for row in admin.get("/api/admin/clinician-verifications").json()
+    )
 
     requested = clinician.post("/api/clinician-verification/request", json={})
     assert requested.status_code == 200
     assert requested.json()["status"] == "pending_review"
     assert "not external credential verification" in requested.json()["notice"]
+    listed = next(
+        row for row in admin.get("/api/admin/clinician-verifications").json()
+        if row["clinician_user_id"] == clinician_id
+    )
+    assert listed["display_name"] == clinician_me["user"]["display_name"]
+    assert listed["email"] == clinician_me["user"]["email"]
+    assert listed["status"] == "pending_review"
     assert clinician.post("/api/clinician-verification/request", json={}).status_code == 409
     assert clinician.post(
         "/api/clinician-verification/request", json={"credential_number": "do-not-store"}
     ).status_code == 422
+    assert clinician.get("/api/review/queue").status_code == 403
 
     review_url = f"/api/admin/clinician-verifications/{clinician_id}/review"
     assert admin.post(review_url, json={"decision": "suspend"}).status_code == 409
@@ -196,6 +294,7 @@ def test_clinician_verification_is_admin_managed_and_audited(new_user):
 
     suspended = admin.post(review_url, json={"decision": "suspend"})
     assert suspended.status_code == 200 and suspended.json()["status"] == "suspended"
+    assert clinician.get("/api/review/queue").status_code == 403
     assert clinician.post("/api/clinician-verification/request", json={}).json()["status"] == "pending_review"
     audits = admin.get("/api/admin/audit?action=clinician_verification").json()
     assert {row["action"] for row in audits} == {
@@ -493,6 +592,7 @@ def test_care_relationship_isolates_clinicians_limits_summary_and_revokes_immedi
 def test_full_consultation_report_share_review_flow(new_user):
     patient, me = new_user()
     clinician, cme = new_user("clinician")
+    admin, _ = new_user("admin")
     other, ome = new_user()
     pid = self_profile(me)["id"]
 
@@ -518,6 +618,18 @@ def test_full_consultation_report_share_review_flow(new_user):
     assert patient.get("/api/review/queue").status_code == 403
     assert patient.get("/api/admin/users").status_code == 403
 
+    assert clinician.get("/api/review/queue").status_code == 403
+    assert all(
+        row["id"] != cme["user"]["id"]
+        for row in patient.get("/api/clinicians").json()
+    )
+    rejected_share = patient.post(
+        f"/api/reports/{rep['id']}/share",
+        json={"clinician_id": cme["user"]["id"]},
+    )
+    assert rejected_share.status_code == 404
+    approve_clinician(clinician, cme["user"]["id"], admin)
+
     clinicians = patient.get("/api/clinicians").json()
     assert any(x["id"] == cme["user"]["id"] for x in clinicians)
     shared = patient.post(f"/api/reports/{rep['id']}/share", json={"clinician_id": cme["user"]["id"]}).json()
@@ -535,6 +647,13 @@ def test_full_consultation_report_share_review_flow(new_user):
     patient.post(f"/api/reports/{rep['id']}/shares/{grant_id}/revoke")
     assert clinician.get(f"/api/reports/{rep['id']}").status_code == 404
     assert clinician.get(f"/api/review/{rep['id']}/history").status_code == 404
+
+    assert admin.post(
+        f"/api/admin/clinician-verifications/{cme['user']['id']}/review",
+        json={"decision": "suspend"},
+    ).status_code == 200
+    assert clinician.get(f"/api/reports/{rep['id']}").status_code == 404
+    assert clinician.get("/api/review/queue").status_code == 403
 
 
 def test_emergency_halts_consultation_and_is_audited(new_user):

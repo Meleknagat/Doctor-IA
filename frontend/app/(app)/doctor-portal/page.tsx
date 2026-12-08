@@ -2,24 +2,50 @@
 import Link from 'next/link';
 import { ArrowRight, Lock, ShieldCheck } from 'lucide-react';
 import { useApi } from '@/lib/hooks';
-import { useT } from '@/lib/i18n';
+import { useT, type TKey } from '@/lib/i18n';
 import { useSession } from '@/lib/store';
 import { fmtRelative } from '@/lib/format';
+import { post } from '@/lib/api';
 import type { Report } from '@/lib/types';
 import { Badge, Button, Card, CardHeader, Empty, ErrorBox, PageHeader, Spinner, Stat, TriageBadge } from '@/components/ui';
 import { ClinicStage } from '@/components/three/ClinicStage';
+import { useState } from 'react';
 
 interface Stats { pending: number; urgent_pending: number; reviewed_by_me: number; total_shared: number; handoffs: number }
 interface ActiveGrant { id: string; profile_id: string; scope: string; granted_at: string }
+type VerificationStatus = 'not_submitted' | 'pending_review' | 'admin_approved' | 'admin_rejected' | 'needs_information' | 'suspended';
+const VERIFICATION_STATUS_LABELS: Record<VerificationStatus, TKey> = {
+  not_submitted: 'cv.not_submitted',
+  pending_review: 'cv.pending',
+  admin_approved: 'cv.approved',
+  admin_rejected: 'cv.rejected',
+  needs_information: 'cv.needs_information',
+  suspended: 'cv.suspended',
+};
 
 export default function DoctorPortal() {
   const t = useT();
   const { me, locale } = useSession();
-  const stats = useApi<Stats>(me?.user.role === 'clinician' ? '/review/stats' : null);
-  const queue = useApi<Report[]>(me?.user.role === 'clinician' ? '/review/queue' : null);
-  const verification = useApi<{ status: string }>(me?.user.role === 'clinician' ? '/me/clinician-verification' : null);
+  const [resubmitting, setResubmitting] = useState(false);
+  const [resubmitError, setResubmitError] = useState<unknown>(null);
+  const verification = useApi<{ status: VerificationStatus }>(me?.user.role === 'clinician' ? '/me/clinician-verification' : null);
   const approved = verification.data?.status === 'admin_approved';
+  const canResubmit = verification.data?.status === 'admin_rejected' || verification.data?.status === 'needs_information' || verification.data?.status === 'suspended';
+  const stats = useApi<Stats>(approved ? '/review/stats' : null);
+  const queue = useApi<Report[]>(approved ? '/review/queue' : null);
   const activeGrants = useApi<ActiveGrant[]>(approved ? '/clinician/care-relationships' : null);
+  const requestReviewAgain = async () => {
+    setResubmitting(true);
+    setResubmitError(null);
+    try {
+      await post('/clinician-verification/request', {});
+      await verification.reload();
+    } catch (error) {
+      setResubmitError(error);
+    } finally {
+      setResubmitting(false);
+    }
+  };
   if (me && me.user.role !== 'clinician') return <ErrorBox error={{ code: 'forbidden: clinician role required' }} />;
   const pending = (queue.data ?? []).filter((r) => r.status === 'shared').sort((a, b) => (b.triage_level === 'emergency' || b.triage_level === 'urgent' ? 1 : 0) - (a.triage_level === 'emergency' || a.triage_level === 'urgent' ? 1 : 0));
   return (
@@ -43,16 +69,23 @@ export default function DoctorPortal() {
           <div className="rounded-2xl border border-white/15 bg-white/5 p-4" data-testid="clinician-authorized-patients">
             <p className="eyebrow text-bone-300">{t('p.authorized_title')}</p>
             {verification.loading ? <Spinner /> : verification.error ? <div className="mt-3"><ErrorBox error={verification.error} onRetry={verification.reload} /></div> :
-              !approved ? <p className="mt-2 text-sm text-bone-200">{t('ct.not_approved')}</p> :
+              !approved ? <div className="mt-2 space-y-2">
+                <Badge tone={verification.data?.status === 'pending_review' ? 'warn' : verification.data?.status === 'not_submitted' ? 'neutral' : 'bad'}>
+                  {verification.data ? t(VERIFICATION_STATUS_LABELS[verification.data.status]) : t('cv.not_submitted')}
+                </Badge>
+                <p className="text-sm text-bone-200">{t('ct.not_approved')}</p>
+                {canResubmit && <Button variant="light" size="sm" loading={resubmitting} disabled={resubmitting} onClick={requestReviewAgain}>{t('cv.request_again')}</Button>}
+                {!!resubmitError && <ErrorBox error={resubmitError} />}
+              </div> :
                 activeGrants.loading ? <Spinner /> : activeGrants.error ? <div className="mt-3"><ErrorBox error={activeGrants.error} onRetry={activeGrants.reload} /></div> : (
                   <p className="mt-2 font-display text-3xl text-white" data-testid="authorized-patient-count">{activeGrants.data?.length ?? 0}</p>
                 )}
             <p className="mt-1 text-xs text-bone-300">{t('p.authorized_scope')}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          {approved && <div className="flex flex-wrap gap-2">
             <Link href="/care-team"><Button variant="clay" icon={<ArrowRight className="size-4 rtl:rotate-180" />}>{t('p.open_care_team')}</Button></Link>
             <Link href="/clinical-review"><Button variant="light">{t('nav.review')}</Button></Link>
-          </div>
+          </div>}
         </div>
       </section>
       {stats.error && <ErrorBox error={stats.error} />}

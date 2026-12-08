@@ -17,7 +17,7 @@ test('landing and emergency fit a phone screen', async ({ page }) => {
 test('patient pages fit a phone screen and navigate through the drawer', async ({ page }) => {
   const errors = watchErrors(page);
   await loginAs(page, 'patient');
-  for (const path of ['/dashboard', '/consultation', '/reports', '/health-timeline', '/medical-documents', '/medications', '/appointments', '/health-insights', '/settings', '/body-map', '/symptom-checker', '/care-team', '/messages', '/organizations', '/pharmacy-portal']) {
+  for (const path of ['/dashboard', '/consultation', '/reports', '/health-timeline', '/medical-documents', '/medications', '/appointments', '/health-insights', '/settings', '/body-map', '/symptom-checker', '/care-team', '/messages', '/organizations']) {
     await page.goto(path);
     await expect(page.locator('h1').first()).toBeVisible();
     expect(await overflowX(page), `${path} horizontal overflow`).toBeLessThanOrEqual(1);
@@ -27,6 +27,22 @@ test('patient pages fit a phone screen and navigate through the drawer', async (
   await page.getByRole('dialog').getByRole('link', { name: 'Médicaments' }).click();
   await expect(page).toHaveURL(/\/medications$/);
   expect(errors).toEqual([]);
+});
+
+test('pharmacy workspace fits a phone screen', async ({ page }) => {
+  const registered = await page.request.post('/api/auth/register', {
+    data: {
+      email: `mobile-pharmacy-${Date.now()}@e2e.local`,
+      password: `Mobile-${Date.now()}-Pass`,
+      display_name: 'Pharmacy owner',
+      role: 'pharmacy',
+      organization_name: 'Mobile test pharmacy',
+    },
+  });
+  expect(registered.ok(), await registered.text()).toBeTruthy();
+  await page.goto('/pharmacy-portal');
+  await expect(page.getByTestId('pharmacy-workspace')).toContainText('Mobile test pharmacy');
+  expect(await overflowX(page), '/pharmacy-portal horizontal overflow').toBeLessThanOrEqual(1);
 });
 
 test('consultation works on a phone: stage on top, conversation below', async ({ page }) => {

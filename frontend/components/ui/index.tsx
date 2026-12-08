@@ -207,7 +207,7 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
   return (
     <div role="tablist" className="inline-flex rounded-full bg-ink-900/5 p-1 gap-1">
       {items.map((it) => (
-        <button key={it.id} role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)}
+        <button key={it.id} type="button" role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)}
           className={cx('px-3.5 h-8 rounded-full text-[13px] font-medium transition', value === it.id ? 'bg-white text-brand-700 shadow-soft' : 'text-ink-500 hover:text-ink-800')}>
           {it.label}
         </button>

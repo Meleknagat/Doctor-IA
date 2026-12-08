@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from ..audit import audit
 from ..db import get_db
 from ..models import Profile, User
-from ..security import get_current_user, owned_profile
+from ..security import get_current_user, owned_profile, require_role
 from ..services import profile_out
 
 router = APIRouter(prefix="/api/profiles", tags=["profiles"])
@@ -36,12 +36,12 @@ class ProfilePatch(BaseModel):
 
 
 @router.get("")
-def list_profiles(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_profiles(user: User = Depends(require_role("patient")), db: Session = Depends(get_db)):
     return [profile_out(p) for p in db.scalars(select(Profile).where(Profile.owner_user_id == user.id).order_by(Profile.created_at))]
 
 
 @router.post("")
-def create_profile(body: ProfileIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_profile(body: ProfileIn, user: User = Depends(require_role("patient")), db: Session = Depends(get_db)):
     if body.relationship == "self":
         raise HTTPException(422, "self_profile_exists")
     is_minor = body.birth_year is not None and date.today().year - body.birth_year < 18

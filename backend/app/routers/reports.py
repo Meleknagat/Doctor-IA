@@ -12,7 +12,7 @@ from ..audit import audit
 from ..db import get_db
 from ..models import Consultation, Profile, Report, ReportReview, ShareGrant, User
 from ..reports.builder import STATUS_LABELS, build_report_content, integrity_hash, render_pdf
-from ..security import get_current_user, owned_profile
+from ..security import clinician_is_approved, get_current_user, owned_profile
 from ..services import add_timeline, iso, notify
 
 router = APIRouter(prefix="/api/reports", tags=["reports"])
@@ -93,6 +93,8 @@ def can_read_report(db: Session, user: User, r: Report) -> bool:
     if p and p.owner_user_id == user.id:
         return True
     if user.role == "clinician":
+        if not clinician_is_approved(db, user.id):
+            return False
         g = db.scalars(select(ShareGrant).where(ShareGrant.report_id == r.id, ShareGrant.grantee_user_id == user.id,
                                                 ShareGrant.revoked_at.is_(None))).first()
         return g is not None
@@ -129,7 +131,12 @@ class ShareIn(BaseModel):
 def share(rid: str, body: ShareIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     r = _owned_report(db, user, rid)
     clinician = db.get(User, body.clinician_id)
-    if not clinician or clinician.role != "clinician" or clinician.disabled:
+    if (
+        not clinician
+        or clinician.role != "clinician"
+        or clinician.disabled
+        or not clinician_is_approved(db, clinician.id)
+    ):
         raise HTTPException(404, "clinician_not_found")
     active = db.scalars(select(ShareGrant).where(ShareGrant.report_id == r.id, ShareGrant.grantee_user_id == clinician.id,
                                                  ShareGrant.revoked_at.is_(None))).first()

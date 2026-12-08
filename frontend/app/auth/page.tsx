@@ -15,9 +15,11 @@ function AuthForm() {
   const params = useSearchParams();
   const { locale, setLocale, me } = useSession();
   const [mode, setMode] = useState<'signin' | 'register'>(params.get('mode') === 'register' ? 'register' : 'signin');
+  const [accountRole, setAccountRole] = useState<'patient' | 'clinician' | 'pharmacy'>('patient');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [organizationName, setOrganizationName] = useState('');
   const [region, setRegion] = useState<'TN' | 'FR' | 'DEFAULT'>('TN');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -26,7 +28,7 @@ function AuthForm() {
   const go = (role: string, consentRequired: boolean) => {
     if (consentRequired) return router.replace(`/onboarding${next ? `?next=${encodeURIComponent(next)}` : ''}`);
     if (next && next.startsWith('/') && !next.startsWith('//')) return router.replace(next);
-    router.replace(role === 'clinician' ? '/doctor-portal' : role === 'admin' ? '/admin' : '/dashboard');
+    router.replace(role === 'clinician' ? '/doctor-portal' : role === 'pharmacy' ? '/pharmacy-portal' : role === 'admin' ? '/admin' : '/dashboard');
   };
 
   useEffect(() => { if (me) go(me.user.role, me.consent_required); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [me]);
@@ -37,11 +39,19 @@ function AuthForm() {
     setErr(null);
     try {
       if (mode === 'signin') await post('/auth/login', { email, password });
-      else await post('/auth/register', { email, password, display_name: name, locale, region });
+      else await post('/auth/register', {
+        email,
+        password,
+        display_name: name,
+        locale,
+        region,
+        role: accountRole,
+        ...(accountRole === 'pharmacy' ? { organization_name: organizationName } : {}),
+      });
       await refreshMe();
     } catch (e) {
       const code = (e as ApiError).code;
-      setErr(code === 'invalid_credentials' ? t('a.invalid') : code === 'email_taken' ? t('a.taken') : code === 'weak_password' ? `${t('a.weak')} ${t('a.pw_rules')}` : code === 'validation_error' ? t('a.pw_rules') : t('c.error'));
+      setErr(code === 'invalid_credentials' ? t('a.invalid') : code === 'email_taken' ? t('a.taken') : code === 'weak_password' ? `${t('a.weak')} ${t('a.pw_rules')}` : code === 'organization_name_required' ? t('a.pharmacy_name_required') : code === 'validation_error' ? t('a.pw_rules') : t('c.error'));
     } finally {
       setBusy(false);
     }
@@ -69,7 +79,22 @@ function AuthForm() {
           <h1 className="font-display text-4xl mt-6 mb-6 text-ink-900">{mode === 'signin' ? t('a.signin') : t('a.register')}</h1>
           <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
             {mode === 'register' && (
+              <Tabs value={accountRole} onChange={setAccountRole} items={[
+                { id: 'patient', label: t('a.patient_account') },
+                { id: 'clinician', label: t('a.clinician_account') },
+                { id: 'pharmacy', label: t('a.pharmacy_account') },
+              ]} />
+            )}
+            {mode === 'register' && accountRole === 'clinician' && (
+              <p className="text-[13px] leading-relaxed text-ink-500" role="note">{t('a.clinician_registration_notice')}</p>
+            )}
+            {mode === 'register' && (
               <Field label={t('a.name')}>{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" maxLength={80} />}</Field>
+            )}
+            {mode === 'register' && accountRole === 'pharmacy' && (
+              <Field label={t('a.pharmacy_name')}>
+                {(id) => <Input id={id} value={organizationName} onChange={(e) => setOrganizationName(e.target.value)} required autoComplete="organization" maxLength={160} />}
+              </Field>
             )}
             <Field label={t('a.email')}>{(id) => <Input id={id} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />}</Field>
             <Field label={t('a.password')} hint={mode === 'register' ? t('a.pw_rules') : undefined}>
@@ -85,7 +110,7 @@ function AuthForm() {
               )}</Field>
             )}
             {err && <p role="alert" className="text-[14px] text-emergency">{err}</p>}
-            <Button type="submit" size="lg" loading={busy} className="mt-2" disabled={!email || !password || (mode === 'register' && !name)}>
+            <Button type="submit" size="lg" loading={busy} className="mt-2" disabled={!email || !password || (mode === 'register' && (!name || (accountRole === 'pharmacy' && !organizationName.trim())))}>
               {mode === 'signin' ? t('a.signin') : t('a.register')}
             </Button>
           </form>

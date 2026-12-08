@@ -40,7 +40,7 @@ test('patient requests an organization and admin performs internal review', asyn
   expect(patientErrors).toEqual([]);
 });
 
-test('pharmacy workspace exposes only the requester organization status', async ({ page }) => {
+test('patient cannot enter the pharmacy workspace for a pharmacy request', async ({ page }) => {
   await newPatient(page, { name: 'Pharmacy requester' });
   const errors = watchErrors(page);
   const organizationName = `E2E Pharmacy ${Date.now()}`;
@@ -51,10 +51,8 @@ test('pharmacy workspace exposes only the requester organization status', async 
   await page.getByLabel('Organization type').selectOption('pharmacy');
   await page.getByRole('button', { name: 'Submit request' }).click();
   await expect(page.getByTestId('my-organizations')).toContainText(organizationName);
-  await page.getByRole('link', { name: 'Open pharmacy workspace' }).click();
-
-  await expect(page.getByTestId('pharmacy-workspace')).toContainText(organizationName);
-  await expect(page.getByTestId('pharmacy-workspace')).toContainText('Pending internal review');
-  await expect(page.getByTestId('pharmacy-scope-notice')).toContainText('no access to patient data, prescriptions, or inventory');
+  await expect(page.getByRole('link', { name: 'Open pharmacy workspace' })).toHaveCount(0);
+  await page.goto('/pharmacy-portal');
+  await expect(page).not.toHaveURL(/\/pharmacy-portal$/);
   expect(errors).toEqual([]);
 });

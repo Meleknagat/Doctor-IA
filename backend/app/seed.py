@@ -26,8 +26,8 @@ from .documents.labs import extract_pdf, find_collection_date, parse_labs
 from .interview import engine as interview
 from .interview.labels import CONCEPTS, lbl
 from .interview.summary import build_assessment
-from .models import (Appointment, Consent, Consultation, Document, JournalEntry, LabResult, Medication, MedicationLog, Message,
-                     Profile, Report, ShareGrant, User)
+from .models import (Appointment, ClinicianVerification, Consent, Consultation, Document, JournalEntry, LabResult,
+                     Medication, MedicationLog, Message, Profile, Report, ShareGrant, User)
 from .rag.core import load_seed, search
 from .reports.builder import build_report_content, integrity_hash
 from .routers.auth import CONSENT_VERSION
@@ -115,6 +115,12 @@ def main(reset: bool = False) -> None:
             db.flush()
             users[role] = u
             db.add(Consent(user_id=u.id, scope="core", version=CONSENT_VERSION, granted=True))
+        db.add(ClinicianVerification(
+            clinician_user_id=users["clinician"].id,
+            status="admin_approved",
+            reviewer_user_id=users["admin"].id,
+            reviewed_at=datetime.now(timezone.utc),
+        ))
         patient = users["patient"]
         me = Profile(owner_user_id=patient.id, display_name="Amel B. (demo)", relationship_to_owner="self", birth_year=1991, sex="female",
                      allergies=["Pénicilline"], conditions=["Migraine"])

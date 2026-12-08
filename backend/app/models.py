@@ -57,7 +57,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     display_name: Mapped[str] = mapped_column(EncryptedText)
-    role: Mapped[str] = mapped_column(String(16), default="patient")  # patient | clinician | admin
+    role: Mapped[str] = mapped_column(String(16), default="patient")  # patient | clinician | pharmacy | admin
     locale: Mapped[str] = mapped_column(String(8), default="fr")
     region: Mapped[str] = mapped_column(String(8), default="TN")
     low_bandwidth: Mapped[bool] = mapped_column(Boolean, default=False)

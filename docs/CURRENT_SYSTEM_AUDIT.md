@@ -7,7 +7,7 @@
 
 MEDVERSE is an implemented patient-facing prototype, not an empty starter project. It combines a Next.js application, a FastAPI modular monolith, a relational data model, an optional LLM adapter, local speech recognition, deterministic safety rules, and a 3D consultation experience. The core patient workflow is substantially present: consent and account setup, symptom interview, safety escalation, patient-owned records, report creation, and revocable report sharing for clinician review.
 
-The main gap is not another AI model. The product lacks externally verified professional and organizational relationships needed to safely support a connected provider ecosystem. A narrow, patient-consented `profile_summary` relationship for an owner's self profile now exists, but it does not establish a general care relationship or expose clinical records. A bounded patient-initiated text-messaging flow is tied to that active consent and is revoked with it; it has no attachments, response SLA, or emergency monitoring. A clinic/pharmacy organization-request and internal-review data foundation plus a simple pharmacy status page now exist, but organizations are not externally verified, no pharmacist role or operational pharmacy workflow exists, and membership/approval grants no patient-data access. The clinician dashboard has an existing 3D clinic scene but is not a full longitudinal clinical workspace. Appointments remain a personal planner rather than a booking integration. FHIR export, continuous voice transport, and legally governed clinical operations are also not implemented. Alembic migrations cover the pre-verification baseline, clinician-review table, care relationships, organization requests, and secure messaging (head `0005_secure_messaging`); PostgreSQL/Docker execution has not been verified.
+The main gap is not another AI model. The product lacks externally verified professional and organizational relationships needed to safely support a connected provider ecosystem. Clinicians can self-register, but their account begins in internal administrative review; that status is not external credential verification. Pending or suspended clinicians cannot use clinical review APIs or appear as report-share recipients. A narrow, patient-consented `profile_summary` relationship for an owner's self profile now exists, but it does not establish a general care relationship or expose clinical records. A bounded patient-initiated text-messaging flow is tied to that active consent and is revoked with it; it has no attachments, response SLA, or emergency monitoring. Pharmacy applicants can self-register and receive an account tied to a pharmacy organization request; the portal still shows internal-review status only. Organizations are not externally verified and no inventory, prescription, staff or fulfillment workflow exists. Pharmacy membership/approval grants no patient-data access. The clinician dashboard has an existing 3D clinic scene but is not a full longitudinal clinical workspace. Appointments remain a personal planner rather than a booking integration. FHIR export, continuous voice transport, and legally governed clinical operations are also not implemented. Alembic migrations cover the pre-verification baseline, clinician-review table, care relationships, organization requests, and secure messaging (head `0005_secure_messaging`); PostgreSQL/Docker execution has not been verified.
 
 The existing application should be extended as a modular product. Replacing working patient, safety, and record flows before the new authorization model is in place would add risk without solving the foundational gaps.
 
@@ -22,7 +22,7 @@ The existing application should be extended as a modular product. Replacing work
 | Safety | Deterministic, multilingual red-flag engine independent of the LLM; protocol marked not clinically reviewed |
 | Voice | Browser capture/VAD, utterance-level HTTP transcription through local Whisper ONNX or opt-in browser STT, consultation turn API, and browser speech synthesis fallback |
 | 3D | Procedural clinic scene, Microsoft Rocketbox GLB avatars, state machine, approximate viseme/lip-sync, and a body-map/anatomy experience with a lightweight fallback |
-| Security | Session cookie, role dependencies, consent records, encrypted fields/files, audit metadata, rate limits, report sharing and revocation |
+| Security | Session cookie, role and clinician-approval dependencies, consent records, encrypted fields/files, audit metadata, rate limits, report sharing and revocation |
 
 ## Existing workflows
 
@@ -38,15 +38,20 @@ The existing application should be extended as a modular product. Replacing work
 
 ### Clinician
 
-- Clinician role exists and access is restricted by role.
-- A clinician can access a report explicitly shared with them, review it, add comments/corrections, approve or reject it, and produce an audit trail. Admin-approved clinicians can also see a minimal owner-profile summary only after explicit patient consent; this internal approval is not external credential verification.
+- Clinician applicants can self-register into pending internal review. Their accounts have no patient profiles and cannot use review APIs while pending or suspended.
+- An internally approved clinician can access a report explicitly shared with them, review it, add comments/corrections, approve or reject it, and produce an audit trail. They can also see a minimal owner-profile summary only after explicit patient consent; neither internal approval nor consent is external credential verification.
 - This is a report-review workflow, not a complete longitudinal patient workspace or verified provider relationship.
 
 ### Administration
 
 - Admin role and user management exist.
 - The admin surface includes operational/audit and knowledge-related views.
-- The current system does not establish a formal verification process for clinicians or pharmacies.
+- The current system has internal review workflows for clinicians and organizations, but no external professional credential or organization verification.
+
+### Pharmacy applicant
+
+- Pharmacy applicants can self-register; the account is linked to a pharmacy organization request and routed to a status-only workspace.
+- Patient profile APIs reject the pharmacy role. Internal organization review is not external identity, legal-entity or pharmacist-license verification; no operational pharmacy capability is enabled.
 
 ## Data model and security boundaries
 
@@ -69,7 +74,7 @@ Important current constraints:
 
 ## Verification evidence and limitations
 
-- The repository QA report dated 2026-12-08 documents an earlier baseline of 80 backend tests and 29 browser tests. The latest full backend suite passes with 91 tests; the focused routes, organization, and messaging browser selection passes 10 tests; and frontend TypeScript checking passes. The previous 31-test development and production/CSP browser suites predate the latest dashboard/messaging changes. PostgreSQL and Docker remain unverified.
+- The repository QA report dated 2026-12-08 documents an earlier baseline of 80 backend tests and 29 browser tests. The latest full backend suite passes with 93 tests; the focused role-route Playwright suite passes 9 tests; and frontend TypeScript checking passes. The previous 31-test development and production/CSP browser suites predate the latest role/dashboard changes. PostgreSQL and Docker remain unverified.
 - During the immediately preceding voice task, the focused Playwright voice test passed **1/1** using its fake microphone and a synthetic French WAV. This verifies the browser-to-Whisper-to-consultation path under test conditions, not a user's physical microphone, device permissions, room acoustics, or speech accuracy.
 - The local API status reported the Groq-compatible LLM adapter available and the local ONNX Whisper provider available. The Groq structured-output request was also verified separately.
 - Docker/PostgreSQL, physical mobile devices, real microphones, clinical rule sensitivity, and real provider operations remain unverified in the existing QA documentation.

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { ApiError, patch, post, qs } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
-import { useT } from '@/lib/i18n';
+import { useT, type TKey } from '@/lib/i18n';
 import { useSession } from '@/lib/store';
 import { fmtDateTime } from '@/lib/format';
 import type { SystemStatus, User } from '@/lib/types';
@@ -16,12 +16,30 @@ interface Source { id: string; title: string; url: string; publisher: string; li
 type OrganizationState = 'pending_review' | 'admin_approved' | 'admin_rejected' | 'needs_information' | 'suspended';
 type OrganizationDecision = 'approve' | 'reject' | 'suspend';
 interface Organization { id: string; name: string; kind: 'clinic' | 'pharmacy'; review_state: OrganizationState; created_at: string }
+type ClinicianReviewState = Exclude<OrganizationState, 'admin_rejected'> | 'admin_rejected';
+type ClinicianDecision = 'approve' | 'reject' | 'request_information' | 'suspend';
+interface ClinicianVerification {
+  clinician_user_id: string;
+  display_name: string;
+  email: string;
+  status: ClinicianReviewState;
+  requested_at: string | null;
+  review_basis: 'administrative_only';
+  notice: string;
+}
+const CLINICIAN_STATUS_LABELS: Record<ClinicianReviewState, TKey> = {
+  pending_review: 'cv.pending',
+  admin_approved: 'cv.approved',
+  admin_rejected: 'cv.rejected',
+  needs_information: 'cv.needs_information',
+  suspended: 'cv.suspended',
+};
 
 export default function AdminPage() {
   const t = useT();
   const { me, locale } = useSession();
   const isAdmin = me?.user.role === 'admin';
-  const [tab, setTab] = useState<'users' | 'audit' | 'rules' | 'knowledge' | 'organizations'>('users');
+  const [tab, setTab] = useState<'users' | 'clinicians' | 'audit' | 'rules' | 'knowledge' | 'organizations'>('users');
   const metrics = useApi<Metrics>(isAdmin ? '/admin/metrics' : null);
   const status = useApi<SystemStatus>('/system/status');
   const users = useApi<(User & { disabled: boolean })[]>(isAdmin && tab === 'users' ? '/admin/users' : null);
@@ -30,6 +48,7 @@ export default function AdminPage() {
   const rules = useApi<{ rules: Rule[]; protocol_version: string; clinically_reviewed: boolean }>(tab === 'rules' ? `/safety/rules${qs({ lang: locale })}` : null);
   const sources = useApi<Source[]>(tab === 'knowledge' ? '/knowledge/sources' : null);
   const organizations = useApi<Organization[]>(isAdmin && tab === 'organizations' ? '/admin/organizations' : null);
+  const clinicianVerifications = useApi<ClinicianVerification[]>(isAdmin && tab === 'clinicians' ? '/admin/clinician-verifications' : null);
   const [err, setErr] = useState<string | null>(null);
   if (me && !isAdmin) return <ErrorBox error={{ code: 'forbidden: admin role required' }} />;
 
@@ -48,7 +67,14 @@ export default function AdminPage() {
         <Stat label="Reports" value={metrics.data ? Object.values(metrics.data.reports_by_status).reduce((a, b) => a + b, 0) : '—'} sub={metrics.data && Object.entries(metrics.data.reports_by_status).map(([k, v]) => `${k} ${v}`).join(' · ')} />
         <Stat label={t('ad.audit')} value={metrics.data?.audit_entries ?? '—'} />
       </div>
-      <div className="mb-4"><Tabs value={tab} onChange={setTab} items={[{ id: 'users', label: t('ad.users') }, { id: 'audit', label: t('ad.audit') }, { id: 'rules', label: t('ad.rules') }, { id: 'knowledge', label: t('ad.knowledge') }, { id: 'organizations', label: t('ad.organizations') }]} /></div>
+      <div className="mb-4"><Tabs value={tab} onChange={setTab} items={[
+        { id: 'users', label: t('ad.users') },
+        { id: 'clinicians', label: t('ad.clinician_review') },
+        { id: 'audit', label: t('ad.audit') },
+        { id: 'rules', label: t('ad.rules') },
+        { id: 'knowledge', label: t('ad.knowledge') },
+        { id: 'organizations', label: t('ad.organizations') },
+      ]} /></div>
       {err && <div className="mb-4"><ErrorBox error={{ code: err }} /></div>}
 
       {tab === 'users' && (
@@ -74,6 +100,22 @@ export default function AdminPage() {
               </tbody>
             </table>
           )}
+        </Card>
+      )}
+
+      {tab === 'clinicians' && (
+        <Card>
+          <CardHeader title={t('ad.clinician_review')} eyebrow={t('ad.clinician_review_notice')} />
+          {!!clinicianVerifications.error && <div className="px-5"><ErrorBox error={clinicianVerifications.error} onRetry={clinicianVerifications.reload} /></div>}
+          <div className="px-5 pb-5" data-testid="admin-clinician-verifications">
+            {clinicianVerifications.loading ? <Spinner /> : !clinicianVerifications.data?.length ? <Empty>{t('ad.clinician_review_empty')}</Empty> : (
+              <ul className="divide-y divide-ink-900/8">
+                {clinicianVerifications.data.map((verification) => (
+                  <ClinicianVerificationItem key={verification.clinician_user_id} verification={verification} locale={locale} reload={clinicianVerifications.reload} />
+                ))}
+              </ul>
+            )}
+          </div>
         </Card>
       )}
 
@@ -148,6 +190,61 @@ export default function AdminPage() {
         </Card>
       )}
     </>
+  );
+}
+
+function ClinicianVerificationItem({ verification, locale, reload }: {
+  verification: ClinicianVerification;
+  locale: ReturnType<typeof useSession.getState>['locale'];
+  reload: () => void | Promise<void>;
+}) {
+  const t = useT();
+  const [busy, setBusy] = useState<ClinicianDecision | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const decisions: ClinicianDecision[] = verification.status === 'pending_review'
+    ? ['approve', 'reject', 'request_information']
+    : verification.status === 'admin_approved'
+      ? ['suspend']
+      : [];
+  const labels: Record<ClinicianDecision, string> = {
+    approve: t('org.approve'),
+    reject: t('org.reject'),
+    request_information: t('cv.request_information'),
+    suspend: t('org.suspend'),
+  };
+  const review = async (decision: ClinicianDecision) => {
+    setBusy(decision);
+    setError(null);
+    try {
+      await post(`/admin/clinician-verifications/${verification.clinician_user_id}/review`, { decision });
+      await reload();
+    } catch (requestError) {
+      setError(requestError);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const tone = verification.status === 'admin_approved' ? 'ok' : verification.status === 'pending_review' || verification.status === 'needs_information' ? 'warn' : verification.status === 'suspended' ? 'bad' : 'neutral';
+
+  return (
+    <li className="py-4" data-testid={`clinician-verification-${verification.clinician_user_id}`}>
+      <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-ink-900">{verification.display_name}</p>
+          <p className="mt-1 text-xs text-ink-500">{verification.email} · {verification.requested_at ? fmtDateTime(verification.requested_at, locale) : '—'}</p>
+          <p className="mt-1 text-xs text-ink-500">{t('ct.internal_approval')}</p>
+        </div>
+        <Badge tone={tone}>{t(CLINICIAN_STATUS_LABELS[verification.status])}</Badge>
+        <div className="flex flex-wrap gap-2">
+          {decisions.map((decision) => (
+            <Button key={decision} size="sm" variant={decision === 'reject' || decision === 'suspend' ? 'danger' : 'secondary'} loading={busy === decision} disabled={busy !== null} onClick={() => review(decision)}>
+              {labels[decision]}
+            </Button>
+          ))}
+        </div>
+      </div>
+      {!!error && <div className="mt-3"><ErrorBox error={error} /></div>}
+    </li>
   );
 }
 

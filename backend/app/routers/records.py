@@ -23,7 +23,7 @@ from ..interview.labels import CONCEPTS, lbl
 from ..models import (Appointment, Consultation, Document, JournalEntry, LabResult, Medication, MedicationLog,
                       Notification, Report, TimelineEvent, User)
 from ..safety import engine as safety
-from ..security import get_current_user, owned_profile
+from ..security import clinician_is_approved, get_current_user, owned_profile
 from ..services import add_timeline, iso
 
 router = APIRouter(prefix="/api", tags=["records"])
@@ -384,7 +384,7 @@ def add_appt(body: ApptIn, user: User = Depends(get_current_user), db: Session =
     p = owned_profile(db, user, body.profile_id)
     if body.handoff_clinician_id:
         c = db.get(User, body.handoff_clinician_id)
-        if not c or c.role != "clinician":
+        if not c or c.role != "clinician" or not clinician_is_approved(db, c.id):
             raise HTTPException(404, "clinician_not_found")
     a = Appointment(profile_id=p.id, title=body.title, clinician_name=body.clinician_name, location=body.location,
                     starts_at=body.starts_at, notes=body.notes, report_id=body.report_id, handoff_clinician_id=body.handoff_clinician_id,

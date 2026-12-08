@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import get_db
-from .models import Profile, User
+from .models import ClinicianVerification, Profile, User
 
 COOKIE_NAME = "mv_session"
 _ph = PasswordHasher()
@@ -94,8 +94,29 @@ def require_role(*roles: str):
     return dep
 
 
+def clinician_is_approved(db: Session, clinician_id: str) -> bool:
+    verification = db.query(ClinicianVerification).filter(
+        ClinicianVerification.clinician_user_id == clinician_id
+    ).first()
+    return bool(verification and verification.status == "admin_approved")
+
+
+def require_approved_clinician():
+    def dep(
+        user: User = Depends(require_role("clinician")),
+        db: Session = Depends(get_db),
+    ) -> User:
+        if not clinician_is_approved(db, user.id):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "clinician_not_approved")
+        return user
+
+    return dep
+
+
 def owned_profile(db: Session, user: User, profile_id: str) -> Profile:
     """Strict ownership check: patients (and guardians) only reach profiles they own."""
+    if user.role != "patient":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="patient_role_required")
     profile = db.get(Profile, profile_id)
     if not profile or profile.owner_user_id != user.id:
         # 404, not 403: do not reveal that another user's profile exists

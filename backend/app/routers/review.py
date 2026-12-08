@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 
 from ..audit import audit
 from ..db import get_db
-from ..models import Appointment, AuditLog, Profile, Report, ReportReview, ShareGrant, User
-from ..security import get_current_user, require_role
+from ..models import Appointment, AuditLog, ClinicianVerification, Profile, Report, ReportReview, ShareGrant, User
+from ..security import get_current_user, require_approved_clinician
 from ..services import add_timeline, iso, notify, profile_out
 from .reports import report_out
 
@@ -20,12 +20,20 @@ router = APIRouter(prefix="/api", tags=["clinical-review"])
 
 @router.get("/clinicians")
 def list_clinicians(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    rows = db.scalars(select(User).where(User.role == "clinician", User.disabled.is_(False))).all()
+    rows = db.scalars(
+        select(User)
+        .join(ClinicianVerification, ClinicianVerification.clinician_user_id == User.id)
+        .where(
+            User.role == "clinician",
+            User.disabled.is_(False),
+            ClinicianVerification.status == "admin_approved",
+        )
+    ).all()
     return [{"id": u.id, "display_name": u.display_name} for u in rows]
 
 
 @router.get("/review/queue")
-def queue(user: User = Depends(require_role("clinician")), db: Session = Depends(get_db)):
+def queue(user: User = Depends(require_approved_clinician()), db: Session = Depends(get_db)):
     grants = db.scalars(select(ShareGrant).where(ShareGrant.grantee_user_id == user.id, ShareGrant.revoked_at.is_(None))
                         .order_by(ShareGrant.created_at.desc())).all()
     out = []
@@ -43,7 +51,7 @@ def queue(user: User = Depends(require_role("clinician")), db: Session = Depends
 
 
 @router.get("/review/stats")
-def stats(user: User = Depends(require_role("clinician")), db: Session = Depends(get_db)):
+def stats(user: User = Depends(require_approved_clinician()), db: Session = Depends(get_db)):
     q = queue(user, db)
     mine = db.query(ReportReview).filter(ReportReview.reviewer_user_id == user.id).count()
     handoffs = db.query(Appointment).filter(Appointment.handoff_clinician_id == user.id, Appointment.status == "planned").count()
@@ -63,7 +71,7 @@ class ReviewIn(BaseModel):
 
 
 @router.post("/review/{rid}")
-def review(rid: str, body: ReviewIn, user: User = Depends(require_role("clinician")), db: Session = Depends(get_db)):
+def review(rid: str, body: ReviewIn, user: User = Depends(require_approved_clinician()), db: Session = Depends(get_db)):
     r = db.get(Report, rid)
     grant = db.scalars(select(ShareGrant).where(ShareGrant.report_id == rid, ShareGrant.grantee_user_id == user.id,
                                                 ShareGrant.revoked_at.is_(None))).first() if r else None
@@ -83,7 +91,7 @@ def review(rid: str, body: ReviewIn, user: User = Depends(require_role("clinicia
 
 
 @router.get("/review/{rid}/history")
-def history(rid: str, user: User = Depends(require_role("clinician")), db: Session = Depends(get_db)):
+def history(rid: str, user: User = Depends(require_approved_clinician()), db: Session = Depends(get_db)):
     grant = db.scalars(select(ShareGrant).where(
         ShareGrant.report_id == rid,
         ShareGrant.grantee_user_id == user.id,
