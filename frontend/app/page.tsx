@@ -21,7 +21,7 @@ export default function Landing() {
   const { locale, setLocale, me } = useSession();
   const [talking, setTalking] = useState(false);
   const utt = useRef<Utterance | null>(null);
-  const home = me ? (me.user.role === 'clinician' ? '/doctor-portal' : me.user.role === 'admin' ? '/admin' : '/dashboard') : '/auth?mode=register';
+  const home = me ? (me.user.role === 'clinician' ? '/doctor-portal' : me.user.role === 'pharmacy' ? '/pharmacy-portal' : me.user.role === 'admin' ? '/admin' : '/dashboard') : '/auth?mode=register';
 
   useEffect(() => () => utt.current?.stop(), []);
 

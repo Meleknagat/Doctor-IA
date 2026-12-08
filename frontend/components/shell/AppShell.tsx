@@ -39,10 +39,11 @@ const NAV: { group: TKey; items: NavItem[] }[] = [
     { href: '/doctor-portal', key: 'nav.portal', icon: HeartPulse, roles: ['clinician'] },
     { href: '/care-team', key: 'nav.care_team', icon: HeartPulse, roles: ['clinician'] },
     { href: '/clinical-review', key: 'nav.review', icon: ShieldCheck, roles: ['clinician'] },
+    { href: '/pharmacy-portal', key: 'nav.pharmacy_portal', icon: Pill, roles: ['pharmacy'] },
     { href: '/admin', key: 'nav.admin', icon: UserRound, roles: ['admin'] },
   ] },
   { group: 'nav.group.organizations', items: [
-    { href: '/organizations', key: 'nav.organizations', icon: Building2, roles: ['patient', 'clinician', 'admin'] },
+    { href: '/organizations', key: 'nav.organizations', icon: Building2, roles: ['patient', 'clinician', 'pharmacy', 'admin'] },
   ] },
 ];
 
@@ -51,7 +52,12 @@ const ROUTE_ROLES = new Map<string, Role[]>();
 for (const item of NAV.flatMap((group) => group.items)) {
   ROUTE_ROLES.set(item.href, [...new Set([...(ROUTE_ROLES.get(item.href) ?? []), ...item.roles])]);
 }
-export const homeFor = (role?: Role) => (role === 'clinician' ? '/doctor-portal' : role === 'admin' ? '/admin' : '/dashboard');
+export const homeFor = (role?: Role) => (
+  role === 'clinician' ? '/doctor-portal'
+    : role === 'pharmacy' ? '/pharmacy-portal'
+      : role === 'admin' ? '/admin'
+        : '/dashboard'
+);
 
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useT();
@@ -59,20 +65,29 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { me, loaded, locale, setLocale, profileId, setProfile, setMe } = useSession();
   const [open, setOpen] = useState(false);
+  const clinicianVerification = useApi<{ status: string }>(me?.user.role === 'clinician' ? '/me/clinician-verification' : null);
+  const clinicianApproved = clinicianVerification.data?.status === 'admin_approved';
+  const isRestrictedClinicianRoute = me?.user.role === 'clinician'
+    && (path === '/clinical-review' || path === '/care-team');
+  const verificationResolved = !clinicianVerification.loading
+    && (!!clinicianVerification.data || !!clinicianVerification.error);
   const isPublic = PUBLIC.includes(path);
   const allowed = ROUTE_ROLES.get(path);
   const forbidden = !!me && !!allowed && !allowed.includes(me.user.role);
+  const clinicianVerificationLoading = isRestrictedClinicianRoute && !verificationResolved;
+  const clinicianReviewRequired = isRestrictedClinicianRoute && verificationResolved && !clinicianApproved;
 
   useEffect(() => {
     if (!loaded) return;
     if (!me && !isPublic) router.replace(`/auth?next=${encodeURIComponent(path)}`);
     else if (me?.consent_required && !isPublic) router.replace('/onboarding');
     else if (forbidden) router.replace(homeFor(me?.user.role)); // the API enforces RBAC; this only keeps people out of pages they cannot use
-  }, [loaded, me, isPublic, forbidden, path, router]);
+    else if (clinicianReviewRequired) router.replace('/doctor-portal');
+  }, [loaded, me, isPublic, forbidden, clinicianReviewRequired, path, router]);
 
   useEffect(() => setOpen(false), [path]);
 
-  if (!loaded || (!me && !isPublic) || forbidden) return <div className="min-h-dvh grid place-items-center"><Spinner /></div>;
+  if (!loaded || (!me && !isPublic) || forbidden || clinicianVerificationLoading || clinicianReviewRequired) return <div className="min-h-dvh grid place-items-center"><Spinner /></div>;
 
   const role = me?.user.role;
   const signOut = async () => {
@@ -84,7 +99,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const nav = (
     <nav className="flex flex-col gap-6" aria-label="Main">
       {role && NAV.map((g) => {
-        const items = g.items.filter((i) => i.roles.includes(role));
+        const items = g.items.filter((i) => i.roles.includes(role)
+          && (role !== 'clinician' || clinicianApproved || !['/care-team', '/clinical-review'].includes(i.href)));
         if (!items.length) return null;
         return (
           <div key={g.group}>

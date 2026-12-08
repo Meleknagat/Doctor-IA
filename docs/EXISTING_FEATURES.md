@@ -6,7 +6,7 @@
 
 | Capability | Current implementation | Maturity / boundary |
 |---|---|---|
-| Authentication | Registration, login, session cookie, logout, account disable/deletion flow | Implemented; no email password reset or MFA documented |
+| Authentication | Patient, clinician-applicant, and pharmacy-applicant registration, login, role-based landing, session cookie, logout, account disable/deletion flow | Partial; clinician accounts start in internal review and cannot use clinical APIs until approved; approval is not external credential verification. Email verification, password recovery and MFA are not implemented |
 | Consent | Versioned core consent plus optional voice, browser speech-recognition, and sharing consent | Implemented; optional consents are opt-in |
 | Profiles | Patient-owned profiles and family/dependent profiles | Implemented; guardian attestation exists; legal suitability needs review |
 | Dashboard and records | Patient dashboard, timeline, journal, medications, medication logs, appointments, notifications and insights | Implemented in-app; not connected to external providers, pharmacies or calendars |
@@ -37,9 +37,9 @@
 
 | Capability | Current implementation | Maturity / boundary |
 |---|---|---|
-| Clinician access | Clinician role; explicitly shared report review; narrow owner-self profile summary after a patient grant and internal admin review | No external credential verification, organization tenancy, broad patient directory, or comprehensive clinical record workspace; reports and other records are not included in the summary grant |
+| Clinician access | Self-registration creates a pending internal-review record; approved clinicians can access explicitly shared reports and narrow owner-self summaries after patient grant | Pending/suspended clinicians cannot use clinical review APIs or appear as share recipients. Admin approval is not external credential verification; no organization tenancy, broad patient directory, or comprehensive clinical workspace exists |
 | Admin | User/role administration and audit/knowledge operational views | Does not establish professional credentials or organization verification |
-| Pharmacy | `/pharmacy-portal` lists the signed-in account's linked pharmacy organization request and internal review status only | No pharmacist role, catalog, inventory, prescription verification, order lifecycle, or dispensing module |
+| Pharmacy | Pharmacy applicants can self-register; `/pharmacy-portal` shows their linked organization's internal review status | No external pharmacist/organization verification, staff, catalog, inventory, prescription verification, order lifecycle, or dispensing module; no patient-data access |
 | Secure messaging | Patient-initiated, text-only thread with active patient-authorized clinician relationship; encrypted at rest, read status, and immediate clinician access revocation | No attachments, guaranteed response time, external delivery, group/pharmacy messaging, or emergency monitoring |
 | FHIR / SMART | Resources are documented as future direction | No FHIR server/export or SMART authorization integration is claimed |
 | Database evolution | Alembic revisions for the pre-verification baseline, internal clinician review, patient-consented care relationships, organization requests, and secure messaging; SQLite local, PostgreSQL configured for Compose | Fresh SQLite migration and existing-schema stamp/upgrade paths pass; PostgreSQL/Docker rollout is unverified |

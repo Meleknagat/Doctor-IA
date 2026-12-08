@@ -35,7 +35,7 @@ const STATE_TONES: Record<OrganizationState, 'warn' | 'ok' | 'neutral'> = {
 
 export default function OrganizationsPage() {
   const t = useT();
-  const { locale } = useSession();
+  const { locale, me } = useSession();
   const organizations = useApi<Organization[]>('/me/organizations');
   const [name, setName] = useState('');
   const [kind, setKind] = useState<OrganizationKind>('clinic');
@@ -100,7 +100,7 @@ export default function OrganizationsPage() {
                     <p className="mt-1 text-xs text-ink-500">{t(organization.kind === 'clinic' ? 'org.clinic' : 'org.pharmacy')} · {fmtDateTime(organization.created_at, locale)}</p>
                   </div>
                   <Badge tone={STATE_TONES[organization.review_state]}>{t(STATE_LABELS[organization.review_state])}</Badge>
-                  {organization.kind === 'pharmacy' && <Link href="/pharmacy-portal"><Button variant="light">{t('pharmacy.open')}</Button></Link>}
+                  {organization.kind === 'pharmacy' && me?.user.role === 'pharmacy' && <Link href="/pharmacy-portal"><Button variant="light">{t('pharmacy.open')}</Button></Link>}
                 </li>
               ))}
             </ul>

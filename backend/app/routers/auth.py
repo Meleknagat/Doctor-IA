@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from ..audit import audit
 from ..db import get_db
 from ..models import (Appointment, Consent, Consultation, Document, JournalEntry, LabResult, Medication, Notification,
-                      Profile, Report, TimelineEvent, User)
+                      ClinicianVerification, Organization, OrganizationMembership, Profile, Report, TimelineEvent, User)
 from ..security import (clear_session_cookie, create_token, get_current_user, hash_password, password_problems,
                         set_session_cookie, verify_password)
 from ..services import iso, profile_out, user_out
@@ -27,6 +27,8 @@ class RegisterIn(BaseModel):
     email: str = EmailStr
     password: str = Field(min_length=10, max_length=200)
     display_name: str = Field(min_length=1, max_length=80)
+    role: Literal["patient", "pharmacy", "clinician"] = "patient"
+    organization_name: str | None = Field(default=None, max_length=160)
     locale: Literal["fr", "en", "ar"] = "fr"
     region: Literal["TN", "FR", "DEFAULT"] = "TN"
 
@@ -41,17 +43,62 @@ def register(body: RegisterIn, response: Response, db: Session = Depends(get_db)
     problems = password_problems(body.password)
     if problems:
         raise HTTPException(422, {"code": "weak_password", "problems": problems})
+    organization_name = (body.organization_name or "").strip()
+    if body.role == "pharmacy" and not organization_name:
+        raise HTTPException(422, "organization_name_required")
+    if body.role != "pharmacy" and body.organization_name is not None:
+        raise HTTPException(422, "organization_name_not_allowed")
     email = body.email.lower()
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(409, "email_taken")
     user = User(email=email, password_hash=hash_password(body.password), display_name=body.display_name,
-                role="patient", locale=body.locale, region=body.region)
+                role=body.role, locale=body.locale, region=body.region)
     db.add(user)
     db.flush()
-    db.add(Profile(owner_user_id=user.id, display_name=body.display_name, relationship_to_owner="self"))
+    if body.role == "patient":
+        db.add(Profile(owner_user_id=user.id, display_name=body.display_name, relationship_to_owner="self"))
+    elif body.role == "pharmacy":
+        organization = Organization(
+            name=organization_name,
+            kind="pharmacy",
+            review_state="pending_review",
+            created_by_user_id=user.id,
+        )
+        db.add(organization)
+        db.flush()
+        db.add(OrganizationMembership(organization_id=organization.id, user_id=user.id))
+        audit(
+            db,
+            "organization.request",
+            user,
+            "organization",
+            organization.id,
+            commit=False,
+            kind="pharmacy",
+            status="pending_review",
+        )
+    else:
+        verification = ClinicianVerification(
+            clinician_user_id=user.id,
+            status="pending_review",
+        )
+        db.add(verification)
+        db.flush()
+        audit(
+            db,
+            "clinician_verification.request",
+            user,
+            "clinician_verification",
+            verification.id,
+            commit=False,
+            status="pending_review",
+        )
     audit(db, "auth.register", user, "user", user.id)
     set_session_cookie(response, create_token(user))
-    return {"user": user_out(user), "consent_required": True}
+    return {
+        "user": user_out(user),
+        "consent_required": user.role == "patient" and not _has_core_consent(db, user),
+    }
 
 
 @router.post("/auth/login")

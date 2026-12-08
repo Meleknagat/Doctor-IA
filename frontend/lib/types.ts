@@ -1,5 +1,5 @@
 export type Locale = 'en' | 'fr' | 'ar';
-export type Role = 'patient' | 'clinician' | 'admin';
+export type Role = 'patient' | 'clinician' | 'pharmacy' | 'admin';
 export type TriageLevel = 'routine' | 'soon' | 'urgent' | 'emergency';
 
 export interface User {

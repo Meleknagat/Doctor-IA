@@ -90,13 +90,18 @@ def list_verifications(
         .order_by(ClinicianVerification.requested_at.desc())
         .limit(limit)
     ).all()
-    return [
-        {
-            "clinician_user_id": record.clinician_user_id,
+    results = []
+    for record in records:
+        clinician = db.get(User, record.clinician_user_id)
+        if not clinician:
+            raise HTTPException(500, "clinician_verification_user_missing")
+        results.append({
+            "clinician_user_id": clinician.id,
+            "display_name": clinician.display_name,
+            "email": clinician.email,
             **_status_out(record),
-        }
-        for record in records
-    ]
+        })
+    return results
 
 
 class VerificationReviewIn(BaseModel):
