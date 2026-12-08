@@ -1,10 +1,10 @@
 'use client';
 import Link from 'next/link';
-import { ArrowRight, Lock, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CalendarClock, Lock, ShieldCheck } from 'lucide-react';
 import { useApi } from '@/lib/hooks';
 import { useT, type TKey } from '@/lib/i18n';
 import { useSession } from '@/lib/store';
-import { fmtRelative } from '@/lib/format';
+import { fmtDateTime, fmtRelative } from '@/lib/format';
 import { post } from '@/lib/api';
 import type { Report } from '@/lib/types';
 import { Badge, Button, Card, CardHeader, Empty, ErrorBox, PageHeader, Spinner, Stat, TriageBadge } from '@/components/ui';
@@ -12,7 +12,8 @@ import { ClinicStage } from '@/components/three/ClinicStage';
 import { useState } from 'react';
 
 interface Stats { pending: number; urgent_pending: number; reviewed_by_me: number; total_shared: number; handoffs: number }
-interface ActiveGrant { id: string; profile_id: string; scope: string; granted_at: string }
+interface ActiveGrant { id: string; profile_id: string; display_name: string; scope: string; granted_at: string }
+interface AppointmentHandoff { id: string; patient_name: string; title: string; starts_at: string; status: 'planned' }
 type VerificationStatus = 'not_submitted' | 'pending_review' | 'admin_approved' | 'admin_rejected' | 'needs_information' | 'suspended';
 const VERIFICATION_STATUS_LABELS: Record<VerificationStatus, TKey> = {
   not_submitted: 'cv.not_submitted',
@@ -34,6 +35,7 @@ export default function DoctorPortal() {
   const stats = useApi<Stats>(approved ? '/review/stats' : null);
   const queue = useApi<Report[]>(approved ? '/review/queue' : null);
   const activeGrants = useApi<ActiveGrant[]>(approved ? '/clinician/care-relationships' : null);
+  const appointmentHandoffs = useApi<AppointmentHandoff[]>(approved ? '/clinician/appointments' : null);
   const requestReviewAgain = async () => {
     setResubmitting(true);
     setResubmitError(null);
@@ -77,9 +79,9 @@ export default function DoctorPortal() {
                 {canResubmit && <Button variant="light" size="sm" loading={resubmitting} disabled={resubmitting} onClick={requestReviewAgain}>{t('cv.request_again')}</Button>}
                 {!!resubmitError && <ErrorBox error={resubmitError} />}
               </div> :
-                activeGrants.loading ? <Spinner /> : activeGrants.error ? <div className="mt-3"><ErrorBox error={activeGrants.error} onRetry={activeGrants.reload} /></div> : (
-                  <p className="mt-2 font-display text-3xl text-white" data-testid="authorized-patient-count">{activeGrants.data?.length ?? 0}</p>
-                )}
+                <p className="mt-2 font-display text-3xl text-white" data-testid="authorized-patient-count">
+                  {activeGrants.loading || activeGrants.error ? '—' : activeGrants.data?.length ?? 0}
+                </p>}
             <p className="mt-1 text-xs text-bone-300">{t('p.authorized_scope')}</p>
           </div>
           {approved && <div className="flex flex-wrap gap-2">
@@ -95,6 +97,44 @@ export default function DoctorPortal() {
         <Stat label={t('p.reviewed')} value={stats.data?.reviewed_by_me ?? '—'} />
         <Stat label={t('p.handoffs')} value={stats.data?.handoffs ?? '—'} />
       </div>
+      <Card className="mb-8">
+        <CardHeader
+          title={t('p.authorized_title')}
+          eyebrow={t('p.authorized_scope')}
+          action={<Link href="/care-team" className="text-[13px] text-clay-600 hover:underline">{t('c.view_all')}</Link>}
+        />
+        {!!activeGrants.error && <div className="px-5"><ErrorBox error={activeGrants.error} onRetry={activeGrants.reload} /></div>}
+        {activeGrants.loading ? <Spinner /> : activeGrants.error ? null : !activeGrants.data?.length ? <Empty>{t('ct.patient_empty')}</Empty> : (
+          <ul className="divide-y divide-ink-900/8" data-testid="clinician-authorized-patient-list">
+            {activeGrants.data.map((grant) => (
+              <li key={grant.id}>
+                <Link href={`/care-team#grant-${grant.id}`} className="flex flex-wrap items-center gap-3 px-5 py-3.5 hover:bg-bone-200/40 transition">
+                  <span className="flex-1 font-medium text-ink-900">{grant.display_name}</span>
+                  <span className="text-xs text-ink-500">{t('ct.active')} · {fmtRelative(grant.granted_at, locale)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+      <Card className="mb-8">
+        <CardHeader title={t('p.appointment_handoffs')} eyebrow={t('p.appointment_handoffs_notice')} />
+        {!!appointmentHandoffs.error && <div className="px-5"><ErrorBox error={appointmentHandoffs.error} onRetry={appointmentHandoffs.reload} /></div>}
+        {appointmentHandoffs.loading ? <Spinner /> : appointmentHandoffs.error ? null : !appointmentHandoffs.data?.length ? <Empty>{t('p.appointment_handoffs_empty')}</Empty> : (
+          <ul className="divide-y divide-ink-900/8" data-testid="clinician-appointment-handoffs">
+            {appointmentHandoffs.data.map((appointment) => (
+              <li key={appointment.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
+                <CalendarClock className="size-5 text-ink-400" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-ink-900">{appointment.title}</p>
+                  <p className="mt-1 text-xs text-ink-500">{appointment.patient_name} · {fmtDateTime(appointment.starts_at, locale)}</p>
+                </div>
+                <Badge tone="neutral">{t('ap.status.planned')}</Badge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
       <Card>
         <CardHeader title={t('p.pending')} />
         {queue.loading ? <Spinner /> : !pending.length ? <Empty>{t('c.none')}</Empty> : (

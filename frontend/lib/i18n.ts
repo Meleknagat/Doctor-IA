@@ -184,6 +184,7 @@ const D = {
   'med.info': ['Drug information (MedlinePlus)', 'Information médicament (MedlinePlus)', 'معلومات الدواء (MedlinePlus)'],
   'ap.title': ['Appointments', 'Rendez-vous', 'المواعيد'], 'ap.add': ['Plan an appointment', 'Planifier un rendez-vous', 'تخطيط موعد'],
   'ap.with': ['With', 'Avec', 'مع'], 'ap.where': ['Where', 'Où', 'أين'], 'ap.when': ['When', 'Quand', 'متى'], 'ap.prep': ['Questions to ask', 'Questions à poser', 'أسئلة للطرح'],
+  'ap.status.planned': ['Planned', 'Planifié', 'مخطط'],
   'ap.done': ['Mark done', 'Marquer comme fait', 'تم'], 'ap.cancel': ['Cancel appointment', 'Annuler le RDV', 'إلغاء الموعد'], 'ap.attach': ['Bring a report', 'Joindre un rapport', 'إرفاق تقرير'],
   'ap.handoff': ['Send report to a MEDVERSE clinician', 'Envoyer le rapport à un clinicien MEDVERSE', 'إرسال التقرير إلى طبيب على ميدفيرس'],
   'in.title': ['Health insights', 'Observations santé', 'ملاحظات صحية'], 'in.why': ['How this was computed', 'Comment c’est calculé', 'كيف حُسب هذا'],
@@ -211,6 +212,9 @@ const D = {
   // pro
   'p.title': ['Clinician portal', 'Portail clinicien', 'بوابة الطبيب'], 'p.pending': ['Awaiting review', 'En attente', 'بانتظار المراجعة'],
   'p.urgent': ['Urgent awaiting', 'Urgents en attente', 'عاجلة بانتظار'], 'p.reviewed': ['Reviewed by you', 'Relus par vous', 'راجعتها'], 'p.handoffs': ['Planned hand-offs', 'Transferts prévus', 'تحويلات مخططة'],
+  'p.appointment_handoffs': ['Patient-shared appointments', 'Rendez-vous partagés par les patients', 'مواعيد شاركها المرضى'],
+  'p.appointment_handoffs_notice': ['A patient-planned appointment is not a confirmed booking.', 'Un rendez-vous planifié par un patient n’est pas une réservation confirmée.', 'الموعد الذي يخطط له المريض ليس حجزاً مؤكداً.'],
+  'p.appointment_handoffs_empty': ['No patient has shared a planned appointment with you.', 'Aucun patient ne vous a partagé de rendez-vous planifié.', 'لم يشاركك أي مريض موعداً مخططاً.'],
   'p.only_shared': ['You only see reports a patient has explicitly shared with you. Every access is logged.', 'Vous ne voyez que les rapports qu’un patient vous a explicitement partagés. Chaque accès est journalisé.', 'لا ترى إلا التقارير التي شاركها المريض معك صراحةً. كل وصول مسجّل.'],
   'p.approve': ['Approve', 'Approuver', 'موافقة'], 'p.reject': ['Reject', 'Rejeter', 'رفض'], 'p.changes': ['Request changes', 'Demander des modifications', 'طلب تعديلات'],
   'p.comments': ['Clinical comments', 'Commentaires cliniques', 'ملاحظات سريرية'], 'p.comments_req': ['Comments are required to reject or request changes.', 'Un commentaire est requis pour rejeter ou demander des modifications.', 'التعليق مطلوب للرفض أو طلب التعديل.'],

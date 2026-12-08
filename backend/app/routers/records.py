@@ -21,9 +21,9 @@ from ..db import get_db
 from ..documents.labs import extract_pdf, find_collection_date, parse_labs, sniff_mime
 from ..interview.labels import CONCEPTS, lbl
 from ..models import (Appointment, Consultation, Document, JournalEntry, LabResult, Medication, MedicationLog,
-                      Notification, Report, TimelineEvent, User)
+                      Notification, Profile, Report, TimelineEvent, User)
 from ..safety import engine as safety
-from ..security import clinician_is_approved, get_current_user, owned_profile
+from ..security import clinician_is_approved, get_current_user, owned_profile, require_approved_clinician
 from ..services import add_timeline, iso
 
 router = APIRouter(prefix="/api", tags=["records"])
@@ -377,6 +377,38 @@ def list_appts(profile_id: str, user: User = Depends(get_current_user), db: Sess
     owned_profile(db, user, profile_id)
     rows = db.scalars(select(Appointment).where(Appointment.profile_id == profile_id).order_by(Appointment.starts_at)).all()
     return [_appt_out(a) for a in rows]
+
+
+@router.get("/clinician/appointments")
+def list_clinician_appts(
+    user: User = Depends(require_approved_clinician()),
+    db: Session = Depends(get_db),
+):
+    rows = db.execute(
+        select(Appointment, Profile)
+        .join(Profile, Appointment.profile_id == Profile.id)
+        .join(User, Profile.owner_user_id == User.id)
+        .where(
+            Appointment.handoff_clinician_id == user.id,
+            Appointment.status == "planned",
+            Profile.relationship_to_owner == "self",
+            User.disabled.is_(False),
+        )
+        .order_by(Appointment.starts_at)
+    ).all()
+    result = [
+        {
+            "id": appointment.id,
+            "patient_name": profile.display_name,
+            "title": appointment.title,
+            "starts_at": iso(appointment.starts_at),
+            "status": appointment.status,
+        }
+        for appointment, profile in rows
+    ]
+    for appointment, _profile in rows:
+        audit(db, "appointment.handoff_list", user, "appointment", appointment.id)
+    return result
 
 
 @router.post("/appointments")

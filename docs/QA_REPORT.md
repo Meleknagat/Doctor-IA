@@ -6,7 +6,7 @@ Date: 2026-12-08 · Build: development checkout on `feat/medverse-2027-foundatio
 
 | Suite | Scope | Result |
 |---|---|---|
-| Backend unit + API (`pytest`) | Safety rules (FR/EN/AR/Derja phrasing, negation, halting), interview engine, RAG attribution, patient/clinician/pharmacy/admin permissions, pending clinician approval gates, report share/review/revoke, care relationships, organization review and no-data-access boundaries, secure messaging, migrations, document parsing and encryption at rest, export/delete, retention purge, voice consent gate, WAV decoding, **real Whisper transcription of a French clip** | **93 / 93 pass** |
+| Backend unit + API (`pytest`) | Safety rules (FR/EN/AR/Derja phrasing, negation, halting), interview engine, RAG attribution, patient/clinician/pharmacy/admin permissions, pending clinician approval gates, report share/review/revoke, care relationships, clinician appointment handoff scoping, organization review and no-data-access boundaries, secure messaging, migrations, document parsing and encryption at rest, export/delete, retention purge, voice consent gate, WAV decoding, **real Whisper transcription of a French clip** | **94 / 94 pass (current)** |
 | TypeScript (`npm run typecheck`) | Whole frontend, including clinician applicant registration/resubmission, admin clinician-review decisions, approval-gated routes, clinician and pharmacy dashboards, messaging, care-team filtering, and organization request/review UI | clean (current) |
 | Production build (`next build`) | Current build; 25 static pages, including `/organizations`, `/doctor-portal`, `/pharmacy-portal`, and `/messages` | **Succeeds** |
 | Browser e2e, dev server (`npx playwright test`) | Earlier full 31-test suite on the version before recent dashboard/messaging additions | **31 / 31 pass** |
@@ -17,6 +17,9 @@ Date: 2026-12-08 · Build: development checkout on `feat/medverse-2027-foundatio
 | Current role routes (`npx playwright test e2e/routes.spec.ts`) | Patient and clinician route access, pharmacy and clinician-applicant signup, admin review/approval/suspension, and applicant resubmission | **10 / 10 pass** |
 | Current pharmacy/clinician focused browser selection | Patient denial, pharmacy registration, pending clinician redirect/lock, and mobile pharmacy layout | **4 / 4 pass** |
 | Clinician review API (`pytest -q tests/test_api.py::test_clinician_verification_is_admin_managed_and_audited`) | Admin list exposes applicant name/email and current internal-review status | **1 / 1 pass** |
+| Shell, accessibility/i18n and mobile routes (`npx playwright test e2e/a11y-i18n.spec.ts e2e/routes.spec.ts e2e/mobile.spec.ts`) | Dark role navigation, localized navigation, RTL, reduced motion, mobile route sweep and role-route regression | **19 / 19 pass** |
+| Consent-scoped clinician directory (`npx playwright test e2e/care-team.spec.ts`) | Patient grant, clinician dashboard name/link, minimal summary, and immediate revocation | **1 / 1 pass** |
+| Clinician appointments and role routes (`npx playwright test e2e/routes.spec.ts e2e/care-team.spec.ts`) | Admin/role routes plus patient-directed appointment display and summary-grant boundaries | **11 / 11 pass** |
 
 Not run for the current phased changes: Docker build, PostgreSQL, Firefox/Safari, physical phones, a real microphone, screen readers (see [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)).
 
@@ -35,7 +38,7 @@ Each test fails on any uncaught page error, console error, or failed request (4x
 | Accessibility / i18n | `a11y-i18n.spec` | Arabic: `dir=rtl`, `lang=ar`, sidebar mirrored, Arabic consultation; shell language switch to English; low-bandwidth → 2D voice presence instead of WebGL and consultation still works; reduced-motion setting; keyboard-operable body map |
 | Mobile (Pixel 7 emulation) | `mobile.spec` | No horizontal scroll on 15 patient routes (including messages and pharmacy portal) plus 3 public pages; drawer navigation; consultation stage above conversation |
 | Voice (fake microphone) | `voice.spec` | Voice mode shows the local engine; mic opens after the opener; French speech → AudioWorklet → VAD → WAV → `/api/voice/transcribe` (Whisper on onnxruntime) → patient turn marked as voice → spoken reply; LISTENING/PROCESSING/SPEAKING states; mic toggles off |
-| Care team | `care-team.spec` | Patient grants/revokes summary-only access; a dependent profile retains its authorization warning and disabled grant controls without displaying the owner's self-profile relationships; clinician sees only an active minimal summary |
+| Care team | `care-team.spec` | Patient grants/revokes summary-only access; dependents cannot reuse the owner's grant; clinician portal lists only consenting patients, links to the minimal summary, and displays only explicitly handed-off appointment metadata; appointment notes and unshared reports remain hidden; revocation removes access |
 | Organizations / pharmacy workspace | `organizations.spec` | Patient requests a clinic; requester sees pending state; admin performs internal approval; requester sees updated status. A pharmacy requester sees only their own internal-review status in `/pharmacy-portal`; no patient data, prescriptions, or inventory are exposed. |
 | Secure messaging | `messages.spec` | Patient grants clinician profile-summary consent and explicitly accepts the first-message notice; patient sends and clinician replies; read status updates; revoked relationship leaves patient read-only history and removes clinician access. |
 

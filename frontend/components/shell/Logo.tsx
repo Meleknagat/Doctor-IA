@@ -2,8 +2,8 @@ export function Mark({ className = 'size-8' }: { className?: string }) {
   // original mark: a horizon line crossing a half-disc — "a calm first look"
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <rect width="32" height="32" rx="9" fill="#102a43" />
-      <path d="M8 19a8 8 0 0 1 16 0z" fill="#39a9c1" />
+      <rect width="32" height="32" rx="9" fill="#145dff" />
+      <path d="M8 19a8 8 0 0 1 16 0z" fill="#55d9ff" />
       <path d="M5.5 19h21" stroke="#ffffff" strokeWidth="1.4" strokeLinecap="round" />
       <circle cx="16" cy="24" r="1.3" fill="#ffffff" opacity=".8" />
     </svg>

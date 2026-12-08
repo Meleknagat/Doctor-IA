@@ -37,7 +37,7 @@
 
 | Capability | Current implementation | Maturity / boundary |
 |---|---|---|
-| Clinician access | Self-registration creates a pending internal-review record; approved clinicians can access explicitly shared reports and narrow owner-self summaries after patient grant | Pending/suspended clinicians cannot use clinical review APIs or appear as share recipients. Admin approval is not external credential verification; no organization tenancy, broad patient directory, or comprehensive clinical workspace exists |
+| Clinician access | Self-registration creates a pending internal-review record; approved clinicians can access explicitly shared reports and narrow owner-self summaries after patient grant; the portal lists names only for active summary grants | Pending/suspended clinicians cannot use clinical review APIs or appear as share recipients. Admin approval is not external credential verification; there is no general patient directory or comprehensive clinical workspace |
 | Admin | User/role administration and audit/knowledge operational views | Does not establish professional credentials or organization verification |
 | Pharmacy | Pharmacy applicants can self-register; `/pharmacy-portal` shows their linked organization's internal review status | No external pharmacist/organization verification, staff, catalog, inventory, prescription verification, order lifecycle, or dispensing module; no patient-data access |
 | Secure messaging | Patient-initiated, text-only thread with active patient-authorized clinician relationship; encrypted at rest, read status, and immediate clinician access revocation | No attachments, guaranteed response time, external delivery, group/pharmacy messaging, or emergency monitoring |

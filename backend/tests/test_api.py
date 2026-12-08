@@ -523,7 +523,10 @@ def test_care_relationship_isolates_clinicians_limits_summary_and_revokes_immedi
 
     active_relationships = clinician.get("/api/clinician/care-relationships")
     assert active_relationships.status_code == 200
-    assert [row["id"] for row in active_relationships.json()] == [relationship_id]
+    grants = active_relationships.json()
+    assert [row["id"] for row in grants] == [relationship_id]
+    assert set(grants[0]) == {"id", "profile_id", "display_name", "scope", "granted_at"}
+    assert grants[0]["display_name"] == self_profile(patient_me)["display_name"]
     summary_response = clinician.get(
         f"/api/clinician/care-relationships/{relationship_id}/profile-summary"
     )
@@ -587,6 +590,72 @@ def test_care_relationship_isolates_clinicians_limits_summary_and_revokes_immedi
             "journal-marker",
         )
     )
+
+
+def test_clinician_appointments_only_include_explicit_self_profile_handoffs(new_user):
+    from datetime import datetime, timedelta, timezone
+
+    patient, patient_me = new_user()
+    clinician, clinician_me = new_user("clinician")
+    other_clinician, other_me = new_user("clinician")
+    admin, _ = new_user("admin")
+    clinician_id = clinician_me["user"]["id"]
+    other_id = other_me["user"]["id"]
+    approve_clinician(clinician, clinician_id, admin)
+    approve_clinician(other_clinician, other_id, admin)
+    profile_id = self_profile(patient_me)["id"]
+    starts_at = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+
+    shared = patient.post(
+        "/api/appointments",
+        json={
+            "profile_id": profile_id,
+            "title": "Shared follow-up",
+            "starts_at": starts_at,
+            "notes": "private appointment note",
+            "handoff_clinician_id": clinician_id,
+        },
+    )
+    assert shared.status_code == 200
+    unshared = patient.post(
+        "/api/appointments",
+        json={"profile_id": profile_id, "title": "Personal plan", "starts_at": starts_at},
+    )
+    assert unshared.status_code == 200
+    dependent_profile = patient.post(
+        "/api/profiles",
+        json={
+            "display_name": "Dependent patient",
+            "relationship": "child",
+            "birth_year": 2018,
+            "guardian_attestation": True,
+        },
+    )
+    assert dependent_profile.status_code == 200
+    dependent_handoff = patient.post(
+        "/api/appointments",
+        json={
+            "profile_id": dependent_profile.json()["id"],
+            "title": "Dependent plan",
+            "starts_at": starts_at,
+            "handoff_clinician_id": clinician_id,
+        },
+    )
+    assert dependent_handoff.status_code == 200
+
+    pending, _ = new_user("clinician")
+    assert pending.get("/api/clinician/appointments").status_code == 403
+    rows = clinician.get("/api/clinician/appointments")
+    assert rows.status_code == 200
+    assert rows.json() == [{
+        "id": shared.json()["id"],
+        "patient_name": self_profile(patient_me)["display_name"],
+        "title": "Shared follow-up",
+        "starts_at": shared.json()["starts_at"],
+        "status": "planned",
+    }]
+    assert other_clinician.get("/api/clinician/appointments").json() == []
+    assert "private appointment note" not in rows.text
 
 
 def test_full_consultation_report_share_review_flow(new_user):

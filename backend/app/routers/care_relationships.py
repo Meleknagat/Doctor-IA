@@ -193,6 +193,7 @@ def list_clinician_care_relationships(
         {
             "id": relationship.id,
             "profile_id": profile.id,
+            "display_name": profile.display_name,
             "scope": relationship.scope,
             "granted_at": iso(relationship.granted_at),
         }

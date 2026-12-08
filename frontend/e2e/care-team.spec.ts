@@ -28,6 +28,16 @@ test('patient grants and revokes summary-only access; clinician sees only the ac
   const patient = await newPatient(page, { name: 'Care Team Patient' });
   const self = patient.me.profiles.find((profile: { relationship: string }) => profile.relationship === 'self');
   expect(self).toBeTruthy();
+  const appointmentHandoff = await page.request.post('/api/appointments', {
+    data: {
+      profile_id: self.id,
+      title: 'Patient-requested consultation',
+      starts_at: new Date(Date.now() + 2 * 86400_000).toISOString(),
+      notes: 'appointment private note',
+      handoff_clinician_id: clinicianId,
+    },
+  });
+  expect(appointmentHandoff.ok(), await appointmentHandoff.text()).toBeTruthy();
   const dependentResponse = await page.request.post('/api/profiles', {
     data: { display_name: 'Dependent Profile', relationship: 'child', birth_year: 2018, guardian_attestation: true },
   });
@@ -46,6 +56,11 @@ test('patient grants and revokes summary-only access; clinician sees only the ac
   await page.getByTestId(`grant-${clinicianId}`).click();
   await expect(page.getByTestId('care-relationships')).toContainText(/Active consent|Autorisation active/);
   await expect(page.getByTestId('care-relationships')).toContainText(/profile summary only|résumé du profil uniquement/);
+  const relationshipRows = await (await page.request.get('/api/care-relationships')).json();
+  const relationship = relationshipRows.find((row: { id: string; profile_id: string; clinician_id: string; revoked_at: string | null }) =>
+    row.profile_id === self.id && row.clinician_id === clinicianId && !row.revoked_at,
+  );
+  expect(relationship).toBeTruthy();
 
   await page.getByTestId('profile-switcher').selectOption(dependent.id);
   await expect(page.getByRole('note')).toBeVisible();
@@ -61,18 +76,30 @@ test('patient grants and revokes summary-only access; clinician sees only the ac
     const clinicianPage = await clinicianContext.newPage();
     const clinicianErrors = watchErrors(clinicianPage);
     await loginAs(clinicianPage, 'clinician');
+    await clinicianPage.goto('/doctor-portal');
+    const appointmentHandoffs = clinicianPage.getByTestId('clinician-appointment-handoffs');
+    await expect(appointmentHandoffs).toContainText('Patient-requested consultation');
+    await expect(appointmentHandoffs).toContainText('Care Team Patient');
+    await expect(appointmentHandoffs).not.toContainText('appointment private note');
+    const authorizedPatients = clinicianPage.getByTestId('clinician-authorized-patient-list');
+    await expect(authorizedPatients).toContainText('Care Team Patient');
+    const authorizedPatientLink = authorizedPatients.getByRole('link', { name: 'Care Team Patient' });
+    await expect(authorizedPatientLink).toHaveAttribute('href', `/care-team#grant-${relationship.id}`);
     const requestedPaths: string[] = [];
     clinicianPage.on('request', (request) => {
       if (request.method() === 'GET') requestedPaths.push(new URL(request.url()).pathname);
     });
-    await clinicianPage.goto('/care-team');
+    await authorizedPatientLink.click();
+    await expect(clinicianPage).toHaveURL(`/care-team#grant-${relationship.id}`);
+    await expect(clinicianPage.locator(`#grant-${relationship.id}`)).toBeInViewport();
     const active = clinicianPage.getByTestId('active-care-grants');
     await expect(active).toBeVisible();
     await expect(active).toContainText(/Active consent|Autorisation active/);
     await expect(active).not.toContainText('No patient'); // an active grant is rendered without requiring report access
     await clinicianPage.getByRole('button', { name: /View profile summary|Voir le résumé du profil/ }).click();
-    await expect(clinicianPage.getByText('Care Team Patient')).toBeVisible();
-    await expect(clinicianPage.getByText(/Birth year|Année de naissance/)).toBeVisible();
+    const summary = clinicianPage.getByRole('region', { name: /Profile summary|Résumé du profil/ });
+    await expect(summary.getByText('Care Team Patient')).toBeVisible();
+    await expect(summary.getByText(/Birth year|Année de naissance/)).toBeVisible();
     expect(requestedPaths.filter((path) => path.endsWith('/profile-summary'))).toHaveLength(1);
     expect(requestedPaths.some((path) => /\/(reports|consultations|documents|medications|appointments|journal)(\/|$)/.test(path))).toBe(false);
 

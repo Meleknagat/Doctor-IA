@@ -1,7 +1,7 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Lock, UserRound } from 'lucide-react';
-import { Button, Card, CardHeader, Empty, ErrorBox, PageHeader, Spinner } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, Empty, ErrorBox, PageHeader, Spinner } from '@/components/ui';
 import { useApi } from '@/lib/hooks';
 import { post } from '@/lib/api';
 import { useT } from '@/lib/i18n';
@@ -18,7 +18,7 @@ interface CareRelationship {
   granted_at: string;
   revoked_at: string | null;
 }
-interface ActiveGrant { id: string; profile_id: string; scope: string; granted_at: string }
+interface ActiveGrant { id: string; profile_id: string; display_name: string; scope: string; granted_at: string }
 
 export default function CareTeamPage() {
   const t = useT();
@@ -36,6 +36,11 @@ export default function CareTeamPage() {
   const [message, setMessage] = useState('');
   const dependent = patient && profile?.relationship !== 'self';
   const profileRelationships = (relationships.data ?? []).filter((item) => item.profile_id === profile?.id);
+
+  useEffect(() => {
+    if (!activeGrants.data || !window.location.hash.startsWith('#grant-')) return;
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'center' });
+  }, [activeGrants.data]);
 
   const grant = async (clinician: ClinicianCandidate) => {
     if (!profile || dependent) return;
@@ -163,10 +168,11 @@ function ClinicianGrant({ grant, locale }: { grant: ActiveGrant; locale: 'en' | 
     open ? `/clinician/care-relationships/${grant.id}/profile-summary` : null,
   );
   return (
-    <li>
+    <li id={`grant-${grant.id}`}>
       <Card>
         <CardHeader
-          title={<span className="inline-flex items-center gap-2"><UserRound className="size-5" aria-hidden />{t('ct.active')}</span>}
+          title={<span className="inline-flex items-center gap-2"><UserRound className="size-5" aria-hidden />{grant.display_name}</span>}
+          action={<Badge tone="ok">{t('ct.active')}</Badge>}
         />
         <div className="px-5 pb-5">
           <p className="text-sm text-ink-600">{t('ct.scope')}</p>

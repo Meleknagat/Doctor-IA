@@ -104,14 +104,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         if (!items.length) return null;
         return (
           <div key={g.group}>
-            <div className="eyebrow text-ink-400 px-3 mb-2">{t(g.group)}</div>
+            <div className="eyebrow text-bone-300 px-3 mb-2">{t(g.group)}</div>
             <ul className="flex flex-col gap-0.5">
               {items.map((i) => {
                 const active = path === i.href || path.startsWith(i.href + '/');
                 return (
                   <li key={i.href}>
                     <Link href={i.href} aria-current={active ? 'page' : undefined}
-                      className={cx('flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] transition', active ? 'bg-brand-600 text-white shadow-soft' : 'text-ink-600 hover:bg-brand-600/5 hover:text-ink-900')}>
+                      className={cx('flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] transition', active ? 'bg-brand-600 text-white shadow-soft' : 'text-bone-200 hover:bg-white/10 hover:text-white')}>
                       <i.icon className="size-[17px] shrink-0" aria-hidden strokeWidth={1.7} />
                       {t(i.key)}
                     </Link>
@@ -124,13 +124,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       })}
       <ul className="flex flex-col gap-0.5">
         <li>
-          <Link href="/emergency" className={cx('flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] transition', path === '/emergency' ? 'bg-emergency text-white' : 'text-emergency hover:bg-emergency-bg')}>
+          <Link href="/emergency" className={cx('flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] transition', path === '/emergency' ? 'bg-emergency text-white' : 'text-red-200 hover:bg-emergency/20 hover:text-white')}>
             <ShieldAlert className="size-[17px]" aria-hidden strokeWidth={1.8} /> {t('nav.emergency')}
           </Link>
         </li>
         {me && (
           <li>
-            <Link href="/settings" className={cx('flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] transition', path === '/settings' ? 'bg-brand-600 text-white shadow-soft' : 'text-ink-600 hover:bg-brand-600/5')}>
+            <Link href="/settings" className={cx('flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] transition', path === '/settings' ? 'bg-brand-600 text-white shadow-soft' : 'text-bone-200 hover:bg-white/10 hover:text-white')}>
               <Settings className="size-[17px]" aria-hidden strokeWidth={1.7} /> {t('nav.settings')}
             </Link>
           </li>
@@ -141,11 +141,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
-      <aside className="hidden lg:flex flex-col gap-8 border-e hairline bg-white px-4 py-6 sticky top-0 h-dvh overflow-y-auto scroll-thin">
-        <Link href={me ? homeFor(role) : '/'} className="px-2"><Logo /></Link>
+      <aside className="hidden lg:flex flex-col gap-8 border-e border-white/10 bg-ink-950 px-4 py-6 sticky top-0 h-dvh overflow-y-auto scroll-thin">
+        <Link href={me ? homeFor(role) : '/'} className="px-2"><Logo light /></Link>
         {nav}
         {me && (
-          <button onClick={signOut} className="mt-auto flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] text-ink-500 hover:bg-ink-900/5">
+          <button onClick={signOut} className="mt-auto flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] text-bone-300 hover:bg-white/10 hover:text-white">
             <LogOut className="size-[17px]" aria-hidden strokeWidth={1.7} /> {t('nav.signout')}
           </button>
         )}
@@ -153,11 +153,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {open && (
         <div className="lg:hidden fixed inset-0 z-50 bg-ink-950/40 backdrop-blur-sm" onClick={() => setOpen(false)}>
-          <aside role="dialog" aria-modal="true" aria-label={t('nav.menu')} className="absolute inset-y-0 start-0 w-[280px] bg-white p-5 flex flex-col gap-6 overflow-y-auto" onClick={(e) => e.stopPropagation()}
+          <aside role="dialog" aria-modal="true" aria-label={t('nav.menu')} className="absolute inset-y-0 start-0 w-[280px] bg-ink-950 p-5 flex flex-col gap-6 overflow-y-auto" onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}>
-            <div className="flex items-center justify-between"><Logo /><button autoFocus onClick={() => setOpen(false)} aria-label={t('c.close')} className="p-2"><X className="size-5" /></button></div>
+            <div className="flex items-center justify-between"><Logo light /><button autoFocus onClick={() => setOpen(false)} aria-label={t('c.close')} className="p-2 text-bone-200 hover:text-white"><X className="size-5" /></button></div>
             {nav}
-            {me && <button onClick={signOut} className="flex items-center gap-3 px-3 h-10 text-[14px] text-ink-500"><LogOut className="size-4" /> {t('nav.signout')}</button>}
+            {me && <button onClick={signOut} className="flex items-center gap-3 px-3 h-10 text-[14px] text-bone-300 hover:text-white"><LogOut className="size-4" /> {t('nav.signout')}</button>}
           </aside>
         </div>
       )}

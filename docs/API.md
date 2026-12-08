@@ -34,8 +34,9 @@ The interactive version is served by the API at `/docs` (Swagger UI) and `/opena
 | `POST` | `/api/care-relationships` | Grant Care Relationship |
 | `GET` | `/api/care-relationships/clinicians` | List Care Relationship Clinicians |
 | `POST` | `/api/care-relationships/{relationship_id}/revoke` | Revoke Care Relationship |
-| `GET` | `/api/clinician/care-relationships` | List Clinician Care Relationships |
+| `GET` | `/api/clinician/care-relationships` | List active patient-granted profile-summary relationships for the internally approved clinician; returns grant metadata and the profile display name only. |
 | `GET` | `/api/clinician/care-relationships/{relationship_id}/profile-summary` | Read Profile Summary |
+| `GET` | `/api/clinician/appointments` | List only planned appointments explicitly handed off by an active patient account to the internally approved clinician; returns limited scheduling metadata. |
 
 ## clinical-review
 
