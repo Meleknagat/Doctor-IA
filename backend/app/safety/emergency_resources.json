@@ -1,0 +1,42 @@
+{
+  "_comment": "Only numbers verified against an official or multi-source reference are listed. Re-verify before every release. Do not add a country without a source_url.",
+  "regions": {
+    "TN": {
+      "country": "Tunisia",
+      "verified_on": "2026-12-07",
+      "source_url": "https://www.diplomatie.gouv.fr/fr/information-par-pays/tunisie/conseils-aux-voyageurs-contacts-utiles",
+      "secondary_sources": [
+        "https://fr.allafrica.com/stories/202607150573.html",
+        "https://www.expat.com/en/guide/africa/tunisia/34960-accidents-and-emergencies-in-tunisia.html"
+      ],
+      "notes": "SAMU ambulance coverage is strongest in Greater Tunis; if no ambulance is available, go to the nearest emergency department by private transport only if advised by SAMU.",
+      "numbers": [
+        {"number": "190", "kind": "medical", "primary": true, "label": {"en": "SAMU (medical emergencies)", "fr": "SAMU (urgences médicales)", "ar": "الإسعاف الطبي (SAMU)"}},
+        {"number": "198", "kind": "rescue", "label": {"en": "Civil Protection (rescue, fire)", "fr": "Protection civile (secours, incendie)", "ar": "الحماية المدنية"}},
+        {"number": "197", "kind": "police", "label": {"en": "Police", "fr": "Police secours", "ar": "الشرطة"}},
+        {"number": "193", "kind": "police", "label": {"en": "National Guard (rural areas, highways)", "fr": "Garde nationale (zones rurales, autoroutes)", "ar": "الحرس الوطني"}}
+      ]
+    },
+    "FR": {
+      "country": "France",
+      "verified_on": "2026-12-07",
+      "source_url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F33954",
+      "numbers": [
+        {"number": "15", "kind": "medical", "primary": true, "label": {"en": "SAMU (medical emergencies)", "fr": "SAMU (urgences médicales)", "ar": "الإسعاف الطبي (SAMU)"}},
+        {"number": "112", "kind": "general", "label": {"en": "European emergency number", "fr": "Numéro d'urgence européen", "ar": "رقم الطوارئ الأوروبي"}},
+        {"number": "114", "kind": "accessible", "label": {"en": "Deaf / hard of hearing (SMS, app)", "fr": "Personnes sourdes et malentendantes (SMS, application)", "ar": "للصم وضعاف السمع (رسائل، تطبيق)"}},
+        {"number": "3114", "kind": "crisis", "label": {"en": "Suicide prevention (24/7)", "fr": "Prévention du suicide (24h/24)", "ar": "الوقاية من الانتحار (على مدار الساعة)"}},
+        {"number": "18", "kind": "rescue", "label": {"en": "Fire and rescue", "fr": "Sapeurs-pompiers", "ar": "رجال الإطفاء"}}
+      ]
+    },
+    "DEFAULT": {
+      "country": "European Union / fallback",
+      "verified_on": "2026-12-07",
+      "source_url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F33954",
+      "notes": "112 works across the EU. Outside the EU, configure your local number before deployment.",
+      "numbers": [
+        {"number": "112", "kind": "general", "primary": true, "label": {"en": "Emergency number (EU)", "fr": "Numéro d'urgence (UE)", "ar": "رقم الطوارئ (الاتحاد الأوروبي)"}}
+      ]
+    }
+  }
+}

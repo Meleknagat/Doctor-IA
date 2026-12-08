@@ -1,0 +1,24 @@
+# secrets and local data
+.env
+.env.*
+!.env.example
+backend/.data/
+
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Next
+frontend/node_modules/
+frontend/.next/
+frontend/.next-e2e/
+frontend/.next-prod/
+frontend/next-env.d.ts
+frontend/e2e-results/
+frontend/e2e-report/
+*.tsbuildinfo
+
+# large source assets (licensed separately; converted copies live in frontend/public/avatars)
+frontend/assets-src/

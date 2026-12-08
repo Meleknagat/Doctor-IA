@@ -1,0 +1,87 @@
+'use client';
+import Link from 'next/link';
+import { ArrowRight, Lock, ShieldCheck } from 'lucide-react';
+import { useApi } from '@/lib/hooks';
+import { useT } from '@/lib/i18n';
+import { useSession } from '@/lib/store';
+import { fmtRelative } from '@/lib/format';
+import type { Report } from '@/lib/types';
+import { Badge, Button, Card, CardHeader, Empty, ErrorBox, PageHeader, Spinner, Stat, TriageBadge } from '@/components/ui';
+import { ClinicStage } from '@/components/three/ClinicStage';
+
+interface Stats { pending: number; urgent_pending: number; reviewed_by_me: number; total_shared: number; handoffs: number }
+interface ActiveGrant { id: string; profile_id: string; scope: string; granted_at: string }
+
+export default function DoctorPortal() {
+  const t = useT();
+  const { me, locale } = useSession();
+  const stats = useApi<Stats>(me?.user.role === 'clinician' ? '/review/stats' : null);
+  const queue = useApi<Report[]>(me?.user.role === 'clinician' ? '/review/queue' : null);
+  const verification = useApi<{ status: string }>(me?.user.role === 'clinician' ? '/me/clinician-verification' : null);
+  const approved = verification.data?.status === 'admin_approved';
+  const activeGrants = useApi<ActiveGrant[]>(approved ? '/clinician/care-relationships' : null);
+  if (me && me.user.role !== 'clinician') return <ErrorBox error={{ code: 'forbidden: clinician role required' }} />;
+  const pending = (queue.data ?? []).filter((r) => r.status === 'shared').sort((a, b) => (b.triage_level === 'emergency' || b.triage_level === 'urgent' ? 1 : 0) - (a.triage_level === 'emergency' || a.triage_level === 'urgent' ? 1 : 0));
+  return (
+    <>
+      <PageHeader eyebrow={me?.user.display_name} title={t('p.title')} lead={<span className="inline-flex items-center gap-2"><Lock className="size-4" /> {t('p.only_shared')}</span>}
+        actions={<Link href="/clinical-review"><Button icon={<ArrowRight className="size-4 rtl:rotate-180" />}>{t('nav.review')}</Button></Link>} />
+      <section className="mb-8 overflow-hidden rounded-[1.75rem] border border-ink-900/10 bg-ink-950 text-white shadow-lift lg:grid lg:grid-cols-[1.05fr_.95fr]" data-testid="clinician-cockpit">
+        <div className="relative min-h-[300px] bg-[#dceaf5] sm:min-h-[360px]" data-testid="clinician-avatar-stage">
+          <ClinicStage avatar="adam" phase="consultation" className="absolute inset-0" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-950/85 via-ink-950/10 to-ink-950/10" />
+          <div className="absolute bottom-5 start-5 end-5">
+            <p className="eyebrow text-cyan-100">{t('p.cockpit_eyebrow')}</p>
+            <h2 className="mt-2 max-w-md font-display text-3xl leading-tight sm:text-4xl">{t('p.cockpit_title')}</h2>
+          </div>
+          <div className="absolute end-4 top-4 inline-flex items-center gap-2 rounded-full border border-white/40 bg-ink-950/65 px-3 py-1.5 text-xs text-white backdrop-blur">
+            <ShieldCheck className="size-4 text-cyan-200" aria-hidden /> {t('p.cockpit_status')}
+          </div>
+        </div>
+        <div className="flex flex-col justify-center gap-5 p-6 sm:p-8">
+          <p className="max-w-lg text-sm leading-relaxed text-bone-200">{t('p.cockpit_lead')}</p>
+          <div className="rounded-2xl border border-white/15 bg-white/5 p-4" data-testid="clinician-authorized-patients">
+            <p className="eyebrow text-bone-300">{t('p.authorized_title')}</p>
+            {verification.loading ? <Spinner /> : verification.error ? <div className="mt-3"><ErrorBox error={verification.error} onRetry={verification.reload} /></div> :
+              !approved ? <p className="mt-2 text-sm text-bone-200">{t('ct.not_approved')}</p> :
+                activeGrants.loading ? <Spinner /> : activeGrants.error ? <div className="mt-3"><ErrorBox error={activeGrants.error} onRetry={activeGrants.reload} /></div> : (
+                  <p className="mt-2 font-display text-3xl text-white" data-testid="authorized-patient-count">{activeGrants.data?.length ?? 0}</p>
+                )}
+            <p className="mt-1 text-xs text-bone-300">{t('p.authorized_scope')}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/care-team"><Button variant="clay" icon={<ArrowRight className="size-4 rtl:rotate-180" />}>{t('p.open_care_team')}</Button></Link>
+            <Link href="/clinical-review"><Button variant="light">{t('nav.review')}</Button></Link>
+          </div>
+        </div>
+      </section>
+      {stats.error && <ErrorBox error={stats.error} />}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8" data-testid="portal-stats">
+        <Stat label={t('p.pending')} value={stats.data?.pending ?? '—'} />
+        <Stat label={t('p.urgent')} value={stats.data?.urgent_pending ?? '—'} tone={(stats.data?.urgent_pending ?? 0) > 0 ? 'alert' : 'default'} />
+        <Stat label={t('p.reviewed')} value={stats.data?.reviewed_by_me ?? '—'} />
+        <Stat label={t('p.handoffs')} value={stats.data?.handoffs ?? '—'} />
+      </div>
+      <Card>
+        <CardHeader title={t('p.pending')} />
+        {queue.loading ? <Spinner /> : !pending.length ? <Empty>{t('c.none')}</Empty> : (
+          <ul className="divide-y divide-ink-900/8">
+            {pending.map((r) => (
+              <li key={r.id}>
+                <Link href={`/clinical-review?report=${r.id}`} className="flex flex-wrap items-center gap-3 px-5 py-4 hover:bg-bone-200/40">
+                  <div className="flex-1 min-w-48">
+                    <div className="text-[15px] text-ink-900">{r.title}</div>
+                    <div className="text-[12.5px] text-ink-400">{r.patient?.display_name} · {r.patient?.age ?? '?'} · {r.patient?.sex} · {r.shared_at && fmtRelative(r.shared_at, locale)}</div>
+                    {r.share_message && <div className="text-[13px] text-ink-600 mt-1 italic">“{r.share_message}”</div>}
+                  </div>
+                  <TriageBadge level={r.triage_level} />
+                  <Badge tone="clay">{r.status_label[locale] ?? r.status}</Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </>
+  );
+}

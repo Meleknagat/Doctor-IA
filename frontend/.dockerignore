@@ -1,0 +1,9 @@
+node_modules
+.next
+.next-e2e
+assets-src
+e2e-results
+e2e-report
+.env
+.env.*
+.next-prod

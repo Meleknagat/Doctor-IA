@@ -1,0 +1,5 @@
+# Optional local speech stack (model weights download on first use)
+# Default: Whisper on onnxruntime (pure CPU, no CTranslate2 DLL)
+onnx-asr[cpu,hub]>=0.12
+# Alternative, faster with a CUDA GPU (STT_PROVIDER=faster_whisper)
+# faster-whisper>=1.1

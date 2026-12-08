@@ -1,0 +1,65 @@
+# MEDVERSE — local / self-hosted stack
+#   cp .env.example .env   (then fill the three secrets)
+#   docker compose up --build                 → web on http://localhost:3000
+#   docker compose --profile llm up --build   → adds a local Ollama for the optional LLM phrasing layer
+# Only the web port is published. Postgres and the API stay on the internal network.
+name: medverse
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: medverse
+      POSTGRES_USER: medverse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/scripts/pgvector.sql:/docker-entrypoint-initdb.d/10-pgvector.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U medverse -d medverse"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./backend
+      args:
+        WITH_VOICE: ${WITH_VOICE:-false}
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://medverse:${POSTGRES_PASSWORD}@db:5432/medverse
+      STORAGE_DIR: /data/storage
+      OLLAMA_URL: http://ollama:11434
+      CORS_ORIGINS: ${PUBLIC_URL:-http://localhost:3000}
+    volumes:
+      - apidata:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_URL: http://api:8000
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["llm"]
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  apidata:
+  ollama:

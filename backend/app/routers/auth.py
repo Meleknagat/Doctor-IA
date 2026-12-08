@@ -1,0 +1,163 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, Field
+
+# RFC-light check; avoids rejecting internal dev domains (.local) that email-validator refuses
+EmailStr = Field(pattern=r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$", max_length=254)
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from ..audit import audit
+from ..db import get_db
+from ..models import (Appointment, Consent, Consultation, Document, JournalEntry, LabResult, Medication, Notification,
+                      Profile, Report, TimelineEvent, User)
+from ..security import (clear_session_cookie, create_token, get_current_user, hash_password, password_problems,
+                        set_session_cookie, verify_password)
+from ..services import iso, profile_out, user_out
+
+router = APIRouter(prefix="/api", tags=["auth"])
+CONSENT_VERSION = "2026.12-v1"
+
+
+class RegisterIn(BaseModel):
+    email: str = EmailStr
+    password: str = Field(min_length=10, max_length=200)
+    display_name: str = Field(min_length=1, max_length=80)
+    locale: Literal["fr", "en", "ar"] = "fr"
+    region: Literal["TN", "FR", "DEFAULT"] = "TN"
+
+
+class LoginIn(BaseModel):
+    email: str = EmailStr
+    password: str = Field(max_length=200)
+
+
+@router.post("/auth/register")
+def register(body: RegisterIn, response: Response, db: Session = Depends(get_db)):
+    problems = password_problems(body.password)
+    if problems:
+        raise HTTPException(422, {"code": "weak_password", "problems": problems})
+    email = body.email.lower()
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(409, "email_taken")
+    user = User(email=email, password_hash=hash_password(body.password), display_name=body.display_name,
+                role="patient", locale=body.locale, region=body.region)
+    db.add(user)
+    db.flush()
+    db.add(Profile(owner_user_id=user.id, display_name=body.display_name, relationship_to_owner="self"))
+    audit(db, "auth.register", user, "user", user.id)
+    set_session_cookie(response, create_token(user))
+    return {"user": user_out(user), "consent_required": True}
+
+
+@router.post("/auth/login")
+def login(body: LoginIn, response: Response, db: Session = Depends(get_db)):
+    user = db.scalar(select(User).where(User.email == body.email.lower()))
+    if not user or not verify_password(body.password, user.password_hash) or user.disabled:
+        audit(db, "auth.login_failed", None, "user", None)
+        raise HTTPException(401, "invalid_credentials")
+    audit(db, "auth.login", user, "user", user.id)
+    set_session_cookie(response, create_token(user))
+    return {"user": user_out(user), "consent_required": not _has_core_consent(db, user)}
+
+
+@router.post("/auth/logout")
+def logout(response: Response):
+    clear_session_cookie(response)
+    return {"ok": True}
+
+
+def _has_core_consent(db: Session, user: User) -> bool:
+    c = db.scalars(select(Consent).where(Consent.user_id == user.id, Consent.scope == "core").order_by(Consent.created_at.desc())).first()
+    return bool(c and c.granted and c.version == CONSENT_VERSION)
+
+
+@router.get("/me")
+def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    profiles = db.scalars(select(Profile).where(Profile.owner_user_id == user.id).order_by(Profile.created_at)).all()
+    consents = {}
+    for c in db.scalars(select(Consent).where(Consent.user_id == user.id).order_by(Consent.created_at)).all():
+        consents[c.scope] = {"granted": c.granted, "version": c.version, "at": iso(c.created_at)}
+    unread = db.query(Notification).filter(Notification.user_id == user.id, Notification.read_at.is_(None)).count()
+    return {
+        "user": user_out(user), "profiles": [profile_out(p) for p in profiles], "consents": consents,
+        "consent_required": not _has_core_consent(db, user) and user.role == "patient",
+        "consent_version": CONSENT_VERSION, "unread_notifications": unread,
+    }
+
+
+class ConsentIn(BaseModel):
+    scope: Literal["core", "voice", "browser_stt", "sharing"]
+    granted: bool
+
+
+@router.post("/me/consents")
+def set_consent(body: ConsentIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    db.add(Consent(user_id=user.id, scope=body.scope, version=CONSENT_VERSION, granted=body.granted))
+    audit(db, "consent.set", user, "consent", None, scope=body.scope, granted=body.granted, version=CONSENT_VERSION)
+    return {"ok": True}
+
+
+class SettingsIn(BaseModel):
+    display_name: str | None = Field(default=None, max_length=80)
+    locale: Literal["fr", "en", "ar"] | None = None
+    region: Literal["TN", "FR", "DEFAULT"] | None = None
+    low_bandwidth: bool | None = None
+    reduced_motion: bool | None = None
+
+
+@router.patch("/me")
+def update_me(body: SettingsIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    for k, v in body.model_dump(exclude_none=True).items():
+        setattr(user, k, v)
+    db.commit()
+    return {"user": user_out(user)}
+
+
+@router.get("/me/export")
+def export_me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Data portability: everything we hold about the account and its profiles, decrypted, as JSON."""
+    profiles = db.scalars(select(Profile).where(Profile.owner_user_id == user.id)).all()
+    out = {"exported_at": datetime.now(timezone.utc).isoformat(), "user": user_out(user), "profiles": []}
+    for p in profiles:
+        consults = db.scalars(select(Consultation).where(Consultation.profile_id == p.id)).all()
+        out["profiles"].append({
+            "profile": profile_out(p),
+            "consultations": [{"id": c.id, "created_at": iso(c.created_at), "status": c.status, "triage_level": c.triage_level,
+                               "frame": c.frame, "messages": [{"role": m.role, "content": m.content, "at": iso(m.created_at)} for m in c.messages]}
+                              for c in consults],
+            "reports": [{"id": r.id, "status": r.status, "content": r.content, "integrity_hash": r.integrity_hash}
+                        for r in db.scalars(select(Report).where(Report.profile_id == p.id))],
+            "documents": [{"id": d.id, "filename": d.filename, "sha256": d.sha256, "created_at": iso(d.created_at)}
+                          for d in db.scalars(select(Document).where(Document.profile_id == p.id))],
+            "lab_results": [{"analyte": lr.analyte_code, "value": lr.value, "unit": lr.unit, "ref_low": lr.ref_low, "ref_high": lr.ref_high,
+                             "collected_on": lr.collected_on} for lr in db.scalars(select(LabResult).where(LabResult.profile_id == p.id))],
+            "medications": [{"name": m.name, "strength": m.strength, "instructions": m.instructions, "active": m.active}
+                            for m in db.scalars(select(Medication).where(Medication.profile_id == p.id))],
+            "appointments": [{"title": a.title, "starts_at": iso(a.starts_at), "status": a.status}
+                             for a in db.scalars(select(Appointment).where(Appointment.profile_id == p.id))],
+            "journal": [{"transcript": j.transcript, "mood": j.mood, "at": iso(j.created_at)}
+                        for j in db.scalars(select(JournalEntry).where(JournalEntry.profile_id == p.id))],
+            "timeline": [{"kind": t.kind, "title": t.title, "at": iso(t.occurred_at)}
+                         for t in db.scalars(select(TimelineEvent).where(TimelineEvent.profile_id == p.id))],
+        })
+    audit(db, "account.export", user, "user", user.id)
+    return out
+
+
+class DeleteIn(BaseModel):
+    confirm: Literal["DELETE"]
+
+
+@router.post("/me/delete")
+def request_deletion(body: DeleteIn, response: Response, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Deletion workflow: account disabled now; hard deletion by the retention job (app/retention.py) after a 7-day grace period."""
+    user.deletion_requested_at = datetime.now(timezone.utc)
+    user.disabled = True
+    audit(db, "account.deletion_requested", user, "user", user.id)
+    clear_session_cookie(response)
+    return {"ok": True, "hard_delete_after_days": 7}
