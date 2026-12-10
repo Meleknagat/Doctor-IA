@@ -10,6 +10,11 @@ test('landing and emergency fit a phone screen', async ({ page }) => {
     await page.goto(path);
     await expect(page.locator('h1').first()).toBeVisible();
     expect(await overflowX(page), `${path} horizontal overflow`).toBeLessThanOrEqual(1);
+    if (path === '/auth') {
+      expect(await page.locator('[aria-hidden="true"]').evaluateAll((elements) =>
+        elements.some((element) => getComputedStyle(element).backgroundImage.includes('auth-glass.webp')),
+      )).toBe(true);
+    }
   }
   expect(errors).toEqual([]);
 });
@@ -17,7 +22,7 @@ test('landing and emergency fit a phone screen', async ({ page }) => {
 test('patient pages fit a phone screen and navigate through the drawer', async ({ page }) => {
   const errors = watchErrors(page);
   await loginAs(page, 'patient');
-  for (const path of ['/dashboard', '/consultation', '/reports', '/health-timeline', '/medical-documents', '/medications', '/appointments', '/health-insights', '/settings', '/body-map', '/symptom-checker', '/care-team', '/messages', '/organizations']) {
+  for (const path of ['/dashboard', '/consultation', '/reports', '/health-timeline', '/medical-documents', '/medications', '/appointments', '/health-insights', '/settings', '/body-map', '/symptom-checker', '/care-team', '/messages', '/organizations', '/gastroai']) {
     await page.goto(path);
     await expect(page.locator('h1').first()).toBeVisible();
     expect(await overflowX(page), `${path} horizontal overflow`).toBeLessThanOrEqual(1);

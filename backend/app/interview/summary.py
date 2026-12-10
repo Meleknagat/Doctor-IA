@@ -45,10 +45,22 @@ NEXT_STEPS = {
     },
 }
 
-NO_DIAGNOSIS = {
-    "en": "MEDVERSE does not make diagnoses. A clinician will interpret these findings.",
-    "fr": "MEDVERSE ne pose pas de diagnostic. Un professionnel de santé interprétera ces éléments.",
-    "ar": "لا يقدم MEDVERSE تشخيصات. سيقوم الطبيب بتفسير هذه المعطيات.",
+MODEL_UNAVAILABLE = {
+    "en": "No usable AI hypotheses are available for this report. This is not a diagnosis.",
+    "fr": "Aucune hypothèse IA exploitable n'est disponible pour ce rapport. Ce n'est pas un diagnostic.",
+    "ar": "لا تتوفر فرضيات ذكاء اصطناعي صالحة لهذا التقرير. هذا ليس تشخيصاً.",
+}
+
+HYPOTHESES_NOT_VALIDATED = {
+    "en": "Disease hypotheses are omitted because the configured general-purpose model is not clinically validated. This report is not a diagnosis.",
+    "fr": "Les hypothèses de maladies sont omises, car le modèle général configuré n'est pas validé cliniquement. Ce rapport n'est pas un diagnostic.",
+    "ar": "تم حذف فرضيات الأمراض لأن النموذج العام المُعدّ غير مُعتمد سريرياً. هذا التقرير ليس تشخيصاً.",
+}
+
+NO_HYPOTHESES = {
+    "en": "No usable non-diagnostic hypotheses were generated. A clinician will interpret these findings.",
+    "fr": "Aucune hypothèse non diagnostique exploitable n'a été générée. Un professionnel interprétera ces éléments.",
+    "ar": "لم يتم إنشاء فرضيات غير تشخيصية صالحة. سيقوم الطبيب بتفسير هذه المعطيات.",
 }
 
 DISCLAIMER = {
@@ -57,10 +69,12 @@ DISCLAIMER = {
     "ar": "أُنشئ بواسطة مساعد ذكاء اصطناعي من معلومات أبلغ عنها المريض. ليس تشخيصاً طبياً. غير مُصادق عليه من طبيب ما لم يُذكر ذلك.",
 }
 
-# Model text must never reassure or downplay (policy: no AI-only reassurance).
-_REASSURANCE = re.compile(
-    r"nothing (?:serious|to worry)|no need to (?:see|consult|worry)|(?:it'?s|is) (?:definitely|certainly|surely) not|rien de grave|pas besoin de (?:consulter|voir)|"
-    r"you (?:have|are suffering from) (?:a |an )?[a-z]+ (?:for sure|definitely)|you don'?t need",
+# Reject alarming diagnoses and care instructions from this small general-purpose model.
+_UNSAFE_HYPOTHESIS = re.compile(
+    r"\b(?:cancer\w*|neoplasm\w*|néoplas\w*|tumou?r\w*|malignan\w*|pancrea\w*|pancréa\w*|appendicit\w*|sepsis\w*|"
+    r"stroke|avc|heart attack|myocardial infarction|infarctus\w*|pulmonary embolism|embolie pulmonaire|"
+    r"nervous breakdown|soin à domicile|home care|treatment\w*|traitement\w*|medication\w*|médicament\w*|"
+    r"nothing (?:serious|to worry)|no need to (?:see|consult)|rien de grave|pas besoin de (?:consulter|voir))\b",
     re.I,
 )
 
@@ -98,7 +112,14 @@ def _fmt_field(name: str, entry: dict, lang: str) -> str:
     return str(v) if v not in (None, "") else (entry.get("text") or "—")
 
 
-def build_assessment(frame: dict, *, region_code: str = "TN", knowledge: list | None = None, llm=None) -> dict:
+def build_assessment(
+    frame: dict,
+    *,
+    region_code: str = "TN",
+    knowledge: list | None = None,
+    llm=None,
+    llm_timeout: float = 20.0,
+) -> dict:
     lang = P.resp_lang(frame.get("language") or "fr")
     a = safety.evaluate(frame, lang=lang, region=region_code)
     cc = frame.get("chief_complaint") or {}
@@ -125,7 +146,7 @@ def build_assessment(frame: dict, *, region_code: str = "TN", knowledge: list | 
 
     hypotheses = []
     if llm is not None:
-        hypotheses = _llm_hypotheses(frame, lang, llm)
+        hypotheses = generate_hypotheses(frame, lang, llm, timeout=llm_timeout)
 
     education = [
         {"title": h.title, "url": h.url, "publisher": h.publisher, "license": h.license, "retrieved_on": h.retrieved_on,
@@ -150,7 +171,9 @@ def build_assessment(frame: dict, *, region_code: str = "TN", knowledge: list | 
         "unknown": unknown,
         "details": details,
         "hypotheses": hypotheses,
-        "hypotheses_note": NO_DIAGNOSIS[lang] if not hypotheses else {
+        "hypotheses_note": (
+            MODEL_UNAVAILABLE[lang] if llm is None else NO_HYPOTHESES[lang]
+        ) if not hypotheses else {
             "en": "AI hypotheses for discussion with a clinician — not diagnoses.",
             "fr": "Hypothèses IA à discuter avec un professionnel — pas des diagnostics.",
             "ar": "فرضيات الذكاء الاصطناعي للنقاش مع طبيب — ليست تشخيصات."}[lang],
@@ -175,13 +198,13 @@ def _explain(a: safety.SafetyAssessment, lang: str) -> str:
     }[lang]
 
 
-def _llm_hypotheses(frame: dict, lang: str, llm) -> list[dict]:
+def generate_hypotheses(frame: dict, lang: str, llm, *, timeout: float = 20.0) -> list[dict]:
     schema = {
         "type": "object",
         "properties": {"hypotheses": {"type": "array", "maxItems": 3, "items": {
             "type": "object",
-            "properties": {"label": {"type": "string"}, "why": {"type": "string"}, "what_would_help": {"type": "string"}},
-            "required": ["label", "why"]}}},
+            "properties": {"label": {"type": "string", "maxLength": 100}},
+            "required": ["label"]}}},
         "required": ["hypotheses"],
     }
     facts = {
@@ -191,22 +214,52 @@ def _llm_hypotheses(frame: dict, lang: str, llm) -> list[dict]:
         "patient": frame.get("patient"),
     }
     system = (
-        f"You support a clinician. Given structured symptom data, list up to 3 possible considerations a clinician might "
-        f"explore. Language: {lang}. Never state a diagnosis as fact, never reassure, never say a condition is excluded, "
-        "never recommend medication or doses. Each item: label, why (based only on the data), what_would_help (exam/test a clinician might consider)."
+        f"You support a clinician. Given structured symptom data, list up to 3 common, non-urgent possibilities to discuss. "
+        f"Language: {lang}. If evidence is insufficient, return an empty list. Never list cancer, emergencies, severe illness, "
+        "home care or treatment; never estimate probability. Keep labels short and output valid JSON only."
     )
     try:
-        out = llm.chat_json(system, str(facts), schema, timeout=40.0)
+        out = llm.chat_json(system, str(facts), schema, timeout=timeout)
     except Exception as e:  # noqa: BLE001
         log.info("hypotheses skipped: %s", type(e).__name__)
         return []
+    raw_hypotheses = out.get("hypotheses")
+    if not isinstance(raw_hypotheses, list):
+        return []
+    concepts = [
+        concept for concept, finding in frame.get("findings", {}).items()
+        if finding.get("present") is True
+    ]
+    if not concepts:
+        return []
+    symptom_labels = ", ".join(lbl(CONCEPTS, concept, lang) for concept in concepts[:4])
+    why = {
+        "en": f"Only for clinician discussion, based on the reported symptom(s): {symptom_labels}.",
+        "fr": f"Piste à discuter avec un professionnel, à partir des symptômes rapportés : {symptom_labels}.",
+        "ar": f"للنقاش مع الطبيب فقط، استناداً إلى الأعراض التي أُبلغ عنها: {symptom_labels}.",
+    }[lang]
+    what_would_help = {
+        "en": "A clinician can assess this using the history and examination.",
+        "fr": "Un professionnel pourra évaluer cela à partir de l'histoire et de l'examen.",
+        "ar": "يمكن للطبيب تقييم ذلك من خلال التاريخ المرضي والفحص.",
+    }[lang]
     result = []
-    for h in (out.get("hypotheses") or [])[:3]:
-        text = f"{h.get('label', '')} {h.get('why', '')} {h.get('what_would_help', '')}"
-        if _REASSURANCE.search(text):
+    seen = set()
+    for hypothesis in raw_hypotheses:
+        if not isinstance(hypothesis, dict):
             continue
-        result.append({"label": str(h.get("label", ""))[:120], "why": str(h.get("why", ""))[:400],
-                       "what_would_help": str(h.get("what_would_help", ""))[:300], "provenance": "model_hypothesis"})
+        label = str(hypothesis.get("label", "")).strip()[:120]
+        if not label or _UNSAFE_HYPOTHESIS.search(label) or label.casefold() in seen:
+            continue
+        seen.add(label.casefold())
+        result.append({
+            "label": label,
+            "why": why,
+            "what_would_help": what_would_help,
+            "provenance": "model_hypothesis",
+        })
+        if len(result) == 3:
+            break
     return result
 
 

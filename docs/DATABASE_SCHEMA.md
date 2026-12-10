@@ -138,11 +138,15 @@ Production deployments must run `alembic upgrade head` before starting the API. 
 | `profile_id` | String(32) | no | → `profiles.id` (cascade) indexed |
 | `clinician_user_id` | String(32) | no | → `users.id` (cascade) indexed |
 | `scope` | String(32) | no |  |
+| `status` | String(16) | no |  |
+| `initiated_by` | String(16) | no |  |
 | `granted_at` | DateTime | no |  |
 | `revoked_at` | DateTime | yes |  |
 
 **Checks**
 
+- `ck_care_relationships_status`: `status IN ('pending', 'accepted', 'rejected')`
+- `ck_care_relationships_initiated_by`: `initiated_by IN ('patient', 'clinician')`
 - `ck_care_relationships_scope`: `scope = 'profile_summary'`
 
 ## `consultations`
@@ -180,6 +184,18 @@ Production deployments must run `alembic upgrade head` before starting the API. 
 | `collected_on` | String(10) | yes |  |
 | `created_at` | DateTime | no |  |
 
+## `gastroai_conversations`
+
+| Column | Type | Null | Key / reference |
+|---|---|---|---|
+| `id` | String(32) | no | PK |
+| `owner_user_id` | String(32) | no | → `users.id` (cascade) indexed |
+| `profile_id` | String(32) | no | → `profiles.id` (cascade) indexed |
+| `title` | EncryptedText | yes |  |
+| `status` | String(16) | no |  |
+| `created_at` | DateTime | no |  |
+| `updated_at` | DateTime | no |  |
+
 ## `journal_entries`
 
 | Column | Type | Null | Key / reference |
@@ -194,22 +210,6 @@ Production deployments must run `alembic upgrade head` before starting the API. 
 | `tags` | JSONText | no |  |
 | `created_at` | DateTime | no |  |
 
-## `medications`
-
-| Column | Type | Null | Key / reference |
-|---|---|---|---|
-| `id` | String(32) | no | PK |
-| `profile_id` | String(32) | no | → `profiles.id` (cascade) indexed |
-| `name` | EncryptedText | no |  |
-| `strength` | EncryptedText | yes |  |
-| `instructions` | EncryptedText | yes |  |
-| `prescriber` | EncryptedText | yes |  |
-| `active` | Boolean | no |  |
-| `reminder_times` | JSONText | no |  |
-| `started_on` | String(10) | yes |  |
-| `stopped_on` | String(10) | yes |  |
-| `created_at` | DateTime | no |  |
-
 ## `organization_memberships`
 
 | Column | Type | Null | Key / reference |
@@ -218,6 +218,41 @@ Production deployments must run `alembic upgrade head` before starting the API. 
 | `organization_id` | String(32) | no | → `organizations.id` (cascade) indexed |
 | `user_id` | String(32) | no | → `users.id` (cascade) indexed |
 | `created_at` | DateTime | no |  |
+
+## `organization_review_messages`
+
+| Column | Type | Null | Key / reference |
+|---|---|---|---|
+| `id` | String(32) | no | PK |
+| `organization_id` | String(32) | no | → `organizations.id` (cascade) indexed |
+| `author_user_id` | String(32) | no | → `users.id` (cascade) indexed |
+| `author_role` | String(8) | no |  |
+| `content` | EncryptedText | no |  |
+| `created_at` | DateTime | no |  |
+
+**Checks**
+
+- `ck_organization_review_messages_author_role`: `author_role IN ('admin', 'owner')`
+
+## `pharmacy_inventory_items`
+
+| Column | Type | Null | Key / reference |
+|---|---|---|---|
+| `id` | String(32) | no | PK |
+| `organization_id` | String(32) | no | → `organizations.id` (cascade) indexed |
+| `name` | String(160) | no |  |
+| `strength` | String(80) | yes |  |
+| `quantity_on_hand` | Integer | no |  |
+| `reorder_threshold` | Integer | no |  |
+| `expires_on` | Date | yes |  |
+| `created_by_user_id` | String(32) | no | → `users.id` (restrict) indexed |
+| `created_at` | DateTime | no |  |
+| `updated_at` | DateTime | no |  |
+
+**Checks**
+
+- `ck_pharmacy_inventory_threshold`: `reorder_threshold >= 0`
+- `ck_pharmacy_inventory_quantity`: `quantity_on_hand >= 0`
 
 ## `timeline_events`
 
@@ -232,6 +267,33 @@ Production deployments must run `alembic upgrade head` before starting the API. 
 | `ref_id` | String(32) | yes |  |
 | `severity` | Integer | yes |  |
 | `occurred_at` | DateTime | no | indexed |
+
+## `gastroai_messages`
+
+| Column | Type | Null | Key / reference |
+|---|---|---|---|
+| `id` | String(32) | no | PK |
+| `conversation_id` | String(32) | no | → `gastroai_conversations.id` (cascade) indexed |
+| `seq` | Integer | no |  |
+| `role` | String(16) | no |  |
+| `content` | EncryptedText | no |  |
+| `created_at` | DateTime | no |  |
+
+**Checks**
+
+- `ck_gastroai_messages_role`: `role IN ('user', 'assistant')`
+
+## `gastroai_shares`
+
+| Column | Type | Null | Key / reference |
+|---|---|---|---|
+| `id` | String(32) | no | PK |
+| `conversation_id` | String(32) | no | → `gastroai_conversations.id` (cascade) indexed |
+| `profile_id` | String(32) | no | → `profiles.id` (cascade) indexed |
+| `clinician_user_id` | String(32) | no | → `users.id` (cascade) indexed |
+| `summary` | EncryptedText | no |  |
+| `created_at` | DateTime | no |  |
+| `revoked_at` | DateTime | yes |  |
 
 ## `lab_results`
 
@@ -251,16 +313,6 @@ Production deployments must run `alembic upgrade head` before starting the API. 
 | `line_no` | Integer | no |  |
 | `raw_line` | EncryptedText | no |  |
 | `collected_on` | String(10) | yes |  |
-| `created_at` | DateTime | no |  |
-
-## `medication_logs`
-
-| Column | Type | Null | Key / reference |
-|---|---|---|---|
-| `id` | String(32) | no | PK |
-| `medication_id` | String(32) | no | → `medications.id` (cascade) indexed |
-| `scheduled_for` | String(16) | no |  |
-| `status` | String(12) | no |  |
 | `created_at` | DateTime | no |  |
 
 ## `messages`
@@ -304,20 +356,6 @@ Production deployments must run `alembic upgrade head` before starting the API. 
 | `acknowledged_at` | DateTime | yes |  |
 | `created_at` | DateTime | no |  |
 
-## `secure_conversations`
-
-| Column | Type | Null | Key / reference |
-|---|---|---|---|
-| `id` | String(32) | no | PK |
-| `relationship_id` | String(32) | no | → `care_relationships.id` (cascade) indexed |
-| `profile_id` | String(32) | no | → `profiles.id` (cascade) indexed |
-| `patient_user_id` | String(32) | no | → `users.id` (cascade) indexed |
-| `clinician_user_id` | String(32) | no | → `users.id` (cascade) indexed |
-| `consent_version` | String(32) | no |  |
-| `patient_consented_at` | DateTime | no |  |
-| `created_at` | DateTime | no |  |
-| `updated_at` | DateTime | no |  |
-
 ## `appointments`
 
 | Column | Type | Null | Key / reference |
@@ -335,6 +373,30 @@ Production deployments must run `alembic upgrade head` before starting the API. 
 | `status` | String(16) | no |  |
 | `created_at` | DateTime | no |  |
 
+## `prescriptions`
+
+| Column | Type | Null | Key / reference |
+|---|---|---|---|
+| `id` | String(32) | no | PK |
+| `profile_id` | String(32) | no | → `profiles.id` (cascade) indexed |
+| `report_id` | String(32) | yes | → `reports.id` (set null) indexed |
+| `relationship_id` | String(32) | yes | → `care_relationships.id` (set null) indexed |
+| `clinician_user_id` | String(32) | yes | → `users.id` (set null) indexed |
+| `organization_id` | String(32) | yes | → `organizations.id` (set null) indexed |
+| `items` | EncryptedJSON | no |  |
+| `instructions` | EncryptedText | yes |  |
+| `status` | String(40) | no |  |
+| `pharmacy_response` | EncryptedText | yes |  |
+| `dispensed_items` | EncryptedJSON | yes |  |
+| `patient_authorized_at` | DateTime | yes |  |
+| `dispensed_at` | DateTime | yes |  |
+| `created_at` | DateTime | no |  |
+| `updated_at` | DateTime | no |  |
+
+**Checks**
+
+- `ck_prescriptions_status`: `status IN ('awaiting_patient_authorization', 'sent', 'accepted', 'clarification_requested', 'clarification_answered', 'rejected', 'dispensed', 'cancelled')`
+
 ## `report_reviews`
 
 | Column | Type | Null | Key / reference |
@@ -346,17 +408,6 @@ Production deployments must run `alembic upgrade head` before starting the API. 
 | `comments` | EncryptedText | yes |  |
 | `corrections` | EncryptedJSON | yes |  |
 | `created_at` | DateTime | no |  |
-
-## `secure_messages`
-
-| Column | Type | Null | Key / reference |
-|---|---|---|---|
-| `id` | String(32) | no | PK |
-| `conversation_id` | String(32) | no | → `secure_conversations.id` (cascade) indexed |
-| `sender_user_id` | String(32) | no | → `users.id` (cascade) indexed |
-| `content` | EncryptedText | no |  |
-| `created_at` | DateTime | no |  |
-| `read_at` | DateTime | yes |  |
 
 ## `share_grants`
 
@@ -370,3 +421,76 @@ Production deployments must run `alembic upgrade head` before starting the API. 
 | `message` | EncryptedText | yes |  |
 | `created_at` | DateTime | no |  |
 | `revoked_at` | DateTime | yes |  |
+
+## `medications`
+
+| Column | Type | Null | Key / reference |
+|---|---|---|---|
+| `id` | String(32) | no | PK |
+| `profile_id` | String(32) | no | → `profiles.id` (cascade) indexed |
+| `name` | EncryptedText | no |  |
+| `strength` | EncryptedText | yes |  |
+| `instructions` | EncryptedText | yes |  |
+| `prescriber` | EncryptedText | yes |  |
+| `source_prescription_id` | String(32) | yes | → `prescriptions.id` (set null) indexed |
+| `active` | Boolean | no |  |
+| `reminder_times` | JSONText | no |  |
+| `started_on` | String(10) | yes |  |
+| `stopped_on` | String(10) | yes |  |
+| `created_at` | DateTime | no |  |
+
+## `pharmacy_stock_movements`
+
+| Column | Type | Null | Key / reference |
+|---|---|---|---|
+| `id` | String(32) | no | PK |
+| `item_id` | String(32) | no | → `pharmacy_inventory_items.id` (cascade) indexed |
+| `organization_id` | String(32) | no | → `organizations.id` (cascade) indexed |
+| `quantity_change` | Integer | no |  |
+| `resulting_quantity` | Integer | no |  |
+| `reason` | String(24) | no |  |
+| `actor_user_id` | String(32) | no | → `users.id` (restrict) indexed |
+| `prescription_id` | String(32) | yes | → `prescriptions.id` (set null) indexed |
+| `created_at` | DateTime | no |  |
+
+**Checks**
+
+- `ck_pharmacy_stock_movement_result_nonnegative`: `resulting_quantity >= 0`
+- `ck_pharmacy_stock_movement_reason`: `reason IN ('opening_balance', 'delivery', 'correction', 'dispensing')`
+- `ck_pharmacy_stock_movement_nonzero`: `quantity_change != 0`
+
+## `secure_conversations`
+
+| Column | Type | Null | Key / reference |
+|---|---|---|---|
+| `id` | String(32) | no | PK |
+| `relationship_id` | String(32) | no | → `care_relationships.id` (cascade) indexed |
+| `prescription_id` | String(32) | yes | → `prescriptions.id` (cascade) indexed |
+| `profile_id` | String(32) | no | → `profiles.id` (cascade) indexed |
+| `patient_user_id` | String(32) | no | → `users.id` (cascade) indexed |
+| `clinician_user_id` | String(32) | no | → `users.id` (cascade) indexed |
+| `consent_version` | String(32) | no |  |
+| `patient_consented_at` | DateTime | no |  |
+| `created_at` | DateTime | no |  |
+| `updated_at` | DateTime | no |  |
+
+## `medication_logs`
+
+| Column | Type | Null | Key / reference |
+|---|---|---|---|
+| `id` | String(32) | no | PK |
+| `medication_id` | String(32) | no | → `medications.id` (cascade) indexed |
+| `scheduled_for` | String(16) | no |  |
+| `status` | String(12) | no |  |
+| `created_at` | DateTime | no |  |
+
+## `secure_messages`
+
+| Column | Type | Null | Key / reference |
+|---|---|---|---|
+| `id` | String(32) | no | PK |
+| `conversation_id` | String(32) | no | → `secure_conversations.id` (cascade) indexed |
+| `sender_user_id` | String(32) | no | → `users.id` (cascade) indexed |
+| `content` | EncryptedText | no |  |
+| `created_at` | DateTime | no |  |
+| `read_at` | DateTime | yes |  |

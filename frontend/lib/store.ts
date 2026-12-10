@@ -9,6 +9,7 @@ interface SessionState {
   me: Me | null;
   loaded: boolean;
   locale: Locale;
+  localeCustomized: boolean;
   profileId: string | null;
   quality: Quality;
   muted: boolean;
@@ -28,22 +29,29 @@ export const useSession = create<SessionState>()(
       me: null,
       loaded: false,
       locale: 'fr',
+      localeCustomized: false,
       profileId: null,
       quality: 'auto',
       muted: false,
       captions: true,
       setMe: (me) => {
-        const cur = get().profileId;
+        const current = get();
+        const cur = current.profileId;
         const valid = me?.profiles.some((p) => p.id === cur);
-        set({ me, loaded: true, profileId: valid ? cur : me?.profiles[0]?.id ?? null, ...(me ? { locale: me.user.locale } : {}) });
+        set({
+          me,
+          loaded: true,
+          profileId: valid ? cur : me?.profiles[0]?.id ?? null,
+          ...(!current.localeCustomized && me ? { locale: me.user.locale } : {}),
+        });
       },
-      setLocale: (locale) => set({ locale }),
+      setLocale: (locale) => set({ locale, localeCustomized: true }),
       setProfile: (profileId) => set({ profileId }),
       setQuality: (quality) => set({ quality }),
       setMuted: (muted) => set({ muted }),
       setCaptions: (captions) => set({ captions }),
     }),
-    { name: 'mv-ui', partialize: (s) => ({ locale: s.locale, profileId: s.profileId, quality: s.quality, muted: s.muted, captions: s.captions }) },
+    { name: 'mv-ui', partialize: (s) => ({ locale: s.locale, localeCustomized: s.localeCustomized, profileId: s.profileId, quality: s.quality, muted: s.muted, captions: s.captions }) },
   ),
 );
 

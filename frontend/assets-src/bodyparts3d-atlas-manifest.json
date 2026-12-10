@@ -1,0 +1,2407 @@
+{
+  "source": "BodyParts3D 4.0, PART-OF build, 99% polygon reduction",
+  "license": "CC BY 4.0",
+  "attribution": "BodyParts3D, \u00a9 The Database Center for Life Science licensed under CC Attribution 4.0 International",
+  "assets": {
+    "FJ1426": {
+      "system": "muscle",
+      "sourceName": "muscle of lower limb"
+    },
+    "FJ1426M": {
+      "system": "muscle",
+      "sourceName": "muscle of lower limb"
+    },
+    "FJ1428": {
+      "system": "muscle",
+      "sourceName": "muscle of lower limb"
+    },
+    "FJ1428M": {
+      "system": "muscle",
+      "sourceName": "muscle of lower limb"
+    },
+    "FJ1450": {
+      "system": "muscle",
+      "sourceName": "muscle of trunk"
+    },
+    "FJ1450M": {
+      "system": "muscle",
+      "sourceName": "muscle of trunk"
+    },
+    "FJ1452": {
+      "system": "muscle",
+      "sourceName": "muscle of trunk"
+    },
+    "FJ1452M": {
+      "system": "muscle",
+      "sourceName": "muscle of trunk"
+    },
+    "FJ1456": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1456M": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1459": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1459M": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1460": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1460M": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1461": {
+      "system": "muscle",
+      "sourceName": "muscle of trunk"
+    },
+    "FJ1461M": {
+      "system": "muscle",
+      "sourceName": "muscle of trunk"
+    },
+    "FJ1485": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1485M": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1486M": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1488M": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1532": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1532M": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1536": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1536M": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1537": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1537M": {
+      "system": "muscle",
+      "sourceName": "muscle of upper limb"
+    },
+    "FJ1883": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ1893": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ1913": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ1914": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ1916": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2041": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2044": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2386": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2404": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2405": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2409": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2415": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2416": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2417": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2418": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2419": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2420": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2421": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2422": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2423": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2424": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2425": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2426": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2427": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2429": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2430": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2431": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2432": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2433": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2434": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2435": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2436": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2437": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2438": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2439": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2441": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2442": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2443": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2444": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2445": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2446": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2447": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2448": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2449": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2451": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2452": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2453": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2454": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2455": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2456": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2457": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2458": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2459": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2460": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2461": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2462": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2463": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2464": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2465": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2466": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2467": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2468": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2469": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2470": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2471": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2472": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2473": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2474": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2475": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2476": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2477": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2478": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2479": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2480": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2481": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2482": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2483": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2484": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2485": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2486": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2487": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2488": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2489": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2490": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2491": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2492": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2493": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2494": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2495": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2496": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2497": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2498": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2499": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2500": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2501": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2502": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2503": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2504": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2505": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2506": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2507": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2508": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2509": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2510": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2511": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2512": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2513": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2514": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2515": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2516": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2517": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2518": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2519": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2520": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2521": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2522": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2523": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2524": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2525": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2526": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2527": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2528": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2529": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2530": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2531": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2532": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2533": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2534": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2535": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2536": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2537": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2538": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2540": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2543": {
+      "system": "muscle",
+      "sourceName": "muscle of trunk"
+    },
+    "FJ2548": {
+      "system": "muscle",
+      "sourceName": "muscle of trunk"
+    },
+    "FJ2564": {
+      "system": "stomach",
+      "sourceName": "stomach"
+    },
+    "FJ2566": {
+      "system": "intestines",
+      "sourceName": "large intestine"
+    },
+    "FJ2567": {
+      "system": "intestines",
+      "sourceName": "large intestine"
+    },
+    "FJ2568": {
+      "system": "intestines",
+      "sourceName": "large intestine"
+    },
+    "FJ2569": {
+      "system": "intestines",
+      "sourceName": "large intestine"
+    },
+    "FJ2570": {
+      "system": "intestines",
+      "sourceName": "large intestine"
+    },
+    "FJ2571": {
+      "system": "intestines",
+      "sourceName": "large intestine"
+    },
+    "FJ2572": {
+      "system": "intestines",
+      "sourceName": "large intestine"
+    },
+    "FJ2573": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2574": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2575": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2576": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2577": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2578": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2579": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2580": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2581": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2582": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2583": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2584": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2585": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2586": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2587": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2588": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2589": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2590": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2591": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2592": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2593": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2594": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2595": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2596": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2597": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2598": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2599": {
+      "system": "intestines",
+      "sourceName": "large intestine"
+    },
+    "FJ2600": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2601": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2602": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2603": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2604": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2605": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2606": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2607": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2608": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2609": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2610": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2611": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2612": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2613": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2614": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2615": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2616": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2617": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2618": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2619": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2620": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2621": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2622": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2623": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2624": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2625": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2626": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2627": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2628": {
+      "system": "intestines",
+      "sourceName": "small intestine"
+    },
+    "FJ2631": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2632": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2633": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2634": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2635": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2636": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2637": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2638": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2639": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2640": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2641": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2642": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2643": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2644": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2645": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2646": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2647": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2648": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2649": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2650": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2651": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2652": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2653": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2654": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2655": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2656": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2667": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2668": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2670": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2671": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2672": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2673": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2674": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2675": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2676": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2677": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2692": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2693": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2694": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2695": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2696": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2697": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2698": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2699": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2700": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2714": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2715": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2716": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2717": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2718": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2719": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2720": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2721": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2722": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2723": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2724": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2727": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2728": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2729": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2731": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2737": {
+      "system": "heart",
+      "sourceName": "heart"
+    },
+    "FJ2810": {
+      "system": "skin",
+      "sourceName": "skin"
+    },
+    "FJ2816": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2818": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2819": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2820": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2821": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2822": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2823": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2824": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ2881": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2882": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2883": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2884": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2885": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2886": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2887": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2888": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2889": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2890": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2891": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2892": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2893": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2894": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2895": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2896": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2897": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2898": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2899": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2900": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2901": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2902": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2903": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2904": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2905": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2906": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2907": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2908": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2909": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2910": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2911": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2912": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2913": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2914": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2915": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2916": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2917": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2918": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2919": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2920": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2921": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2922": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2923": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2926": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2927": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2928": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2929": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2930": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2931": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2932": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2934": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2935": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2936": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2937": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2938": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2939": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2940": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2941": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2942": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2943": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2945": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2946": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2947": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2948": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2949": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2951": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2952": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2953": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2954": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2956": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2957": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2958": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2959": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2960": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2961": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2962": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2963": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2964": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2965": {
+      "system": "lungs",
+      "sourceName": "left lung"
+    },
+    "FJ2967": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2968": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2969": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2970": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2971": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2972": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2973": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2974": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2975": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2976": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2977": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2978": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2979": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2980": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2981": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2982": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2983": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2984": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2985": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2986": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2987": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2988": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2989": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2990": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2991": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2992": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2993": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2994": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2995": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2996": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2997": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2998": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ2999": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3000": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3001": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3002": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3003": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3004": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3005": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3006": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3007": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3008": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3009": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3010": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3011": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3012": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3013": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3014": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3015": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3016": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3017": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3018": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3021": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3022": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3023": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3024": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3025": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3026": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3027": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3028": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3029": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3030": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3031": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3032": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3033": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3034": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3035": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3036": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3037": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3038": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3039": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3041": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3042": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3043": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3044": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3045": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3046": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3047": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3048": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3049": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3050": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3051": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3052": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3053": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3054": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3055": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3056": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3057": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3058": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3059": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3060": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3061": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3062": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3063": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3064": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3065": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3066": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3067": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3068": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3069": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3070": {
+      "system": "lungs",
+      "sourceName": "right lung"
+    },
+    "FJ3071": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3072": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3073": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3074": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3075": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3076": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3077": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3081": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3083": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3086": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3088": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3089": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3090": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3091": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3092": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3093": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3095": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3096": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3102": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3103": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3104": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3105": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3106": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3107": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3108": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3109": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3110": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3111": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3112": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3113": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3114": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3115": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3116": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3117": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3122": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3123": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3124": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3125": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3126": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3127": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3128": {
+      "system": "liver",
+      "sourceName": "liver"
+    },
+    "FJ3131": {
+      "system": "muscle",
+      "sourceName": "muscle of trunk"
+    },
+    "FJ3152": {
+      "system": "bone",
+      "sourceName": "bony pelvis"
+    },
+    "FJ3153": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3154": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3155": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3156": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3158": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3160": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3163": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3166": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3169": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3171": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3173": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3174": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3175": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3178": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3203": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3204": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3205": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3206": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3207": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3208": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3209": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3210": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3222": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3223": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3224": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3225": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3226": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3227": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3228": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3229": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3230": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3231": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3232": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3233": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3234": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3235": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3236": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3237": {
+      "system": "bone",
+      "sourceName": "left clavicle"
+    },
+    "FJ3239": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3242": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3245": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3248": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3251": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3254": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3255": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3259": {
+      "system": "bone",
+      "sourceName": "left femur"
+    },
+    "FJ3260": {
+      "system": "bone",
+      "sourceName": "left fibula"
+    },
+    "FJ3262": {
+      "system": "bone",
+      "sourceName": "left humerus"
+    },
+    "FJ3277": {
+      "system": "bone",
+      "sourceName": "left radius"
+    },
+    "FJ3279": {
+      "system": "bone",
+      "sourceName": "left scapula"
+    },
+    "FJ3282": {
+      "system": "bone",
+      "sourceName": "left tibia"
+    },
+    "FJ3286": {
+      "system": "bone",
+      "sourceName": "left ulna"
+    },
+    "FJ3288": {
+      "system": "bone",
+      "sourceName": "bony pelvis"
+    },
+    "FJ3290": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3330": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3331": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3332": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3333": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3334": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3335": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3336": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3337": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3338": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3339": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3340": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3341": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3342": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3343": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3344": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3345": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3346": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3347": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3348": {
+      "system": "bone",
+      "sourceName": "skeletal system of thorax"
+    },
+    "FJ3349": {
+      "system": "bone",
+      "sourceName": "right radius"
+    },
+    "FJ3362": {
+      "system": "bone",
+      "sourceName": "right clavicle"
+    },
+    "FJ3365": {
+      "system": "bone",
+      "sourceName": "right femur"
+    },
+    "FJ3366": {
+      "system": "bone",
+      "sourceName": "right fibula"
+    },
+    "FJ3368": {
+      "system": "bone",
+      "sourceName": "right humerus"
+    },
+    "FJ3384": {
+      "system": "bone",
+      "sourceName": "right scapula"
+    },
+    "FJ3387": {
+      "system": "bone",
+      "sourceName": "right tibia"
+    },
+    "FJ3391": {
+      "system": "bone",
+      "sourceName": "right ulna"
+    },
+    "FJ3393": {
+      "system": "bone",
+      "sourceName": "bony pelvis"
+    }
+  }
+}

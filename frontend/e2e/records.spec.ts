@@ -87,7 +87,7 @@ test('voice journal (typed entry) is saved and listed', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('settings: family profile needs guardian attestation; export downloads JSON', async ({ page }) => {
+test('settings: family profile needs guardian attestation; JSON and FHIR exports download', async ({ page }) => {
   const errors = watchErrors(page, [/\/api\/profiles$/]);
   await newPatient(page);
   await page.goto('/settings');
@@ -103,6 +103,10 @@ test('settings: family profile needs guardian attestation; export downloads JSON
   await page.getByTestId('export-data').click();
   const file = await dl;
   expect(file.suggestedFilename()).toMatch(/\.json$/);
+
+  const fhirDownload = page.waitForEvent('download');
+  await page.getByTestId('export-fhir').click();
+  expect((await fhirDownload).suggestedFilename()).toBe('medverse-fhir-r4.json');
   expect(errors).toEqual([]);
 });
 

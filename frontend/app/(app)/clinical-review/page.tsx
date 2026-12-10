@@ -26,7 +26,7 @@ function ReviewInner() {
       <div className="grid lg:grid-cols-[340px_1fr] gap-6 items-start">
         <Card className="lg:sticky lg:top-24">
           <div className="p-3 border-b hairline"><Tabs value={filter} onChange={setFilter} items={[{ id: 'pending', label: t('p.pending') }, { id: 'all', label: t('c.filter_all') }]} /></div>
-          {queue.loading ? <Spinner /> : !items.length ? <Empty>{t('c.none')}</Empty> : (
+          {queue.loading ? <Spinner /> : !items.length ? <Empty scene="reports">{t('c.none')}</Empty> : (
             <ul className="divide-y divide-ink-900/8 max-h-[70vh] overflow-y-auto scroll-thin" data-testid="review-queue">
               {items.map((r) => (
                 <li key={r.id}>
@@ -39,7 +39,7 @@ function ReviewInner() {
             </ul>
           )}
         </Card>
-        {selected ? <ReviewPanel id={selected} key={selected} onDone={queue.reload} /> : <Card><Empty>{t('p.select')}</Empty></Card>}
+        {selected ? <ReviewPanel id={selected} key={selected} onDone={queue.reload} /> : <Card><Empty scene="reports">{t('p.select')}</Empty></Card>}
       </div>
     </>
   );

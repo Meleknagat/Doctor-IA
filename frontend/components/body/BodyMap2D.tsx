@@ -51,7 +51,7 @@ export function BodyMap2D({ value, onChange, className }: { value: string[]; onC
       </div>
       <svg viewBox="0 0 200 440" className="h-[380px] w-auto" role="group" aria-label="Body map">
         {/* silhouette outline for context */}
-        <g fill="none" stroke="#0b1b2b" strokeOpacity="0.18" strokeWidth="1">
+        <g fill="none" stroke="#a8d1b3" strokeOpacity="0.28" strokeWidth="1">
           <ellipse cx="100" cy="36" rx="23" ry="28" />
           <path d="M89 62v18M111 62v18M62 84q-8 4-6 12l-12 132M138 84q8 4 6 12l12 132M70 92l2 104-1 26M130 92l-2 104 1 26M79 420l-3-92-4-106M121 420l3-92 4-106M98 222l-3 106-4 92M102 222l3 106 4 92" />
         </g>
@@ -63,7 +63,7 @@ export function BodyMap2D({ value, onChange, className }: { value: string[]; onC
             onClick: () => toggle(s.id), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(s.id); } },
             onMouseEnter: () => setHover(s.id), onMouseLeave: () => setHover(null), onFocus: () => setHover(s.id), onBlur: () => setHover(null),
             className: 'cursor-pointer outline-none transition-[fill,fill-opacity]',
-            fill: on ? '#c46a3d' : '#0b1b2b', fillOpacity: on ? 0.78 : hl ? 0.16 : 0.06, stroke: on ? '#a6552d' : '#0b1b2b', strokeOpacity: on ? 0.9 : hl ? 0.5 : 0.25, strokeWidth: 1,
+            fill: on ? '#45e99b' : '#267047', fillOpacity: on ? 0.78 : hl ? 0.32 : 0.18, stroke: on ? '#aaf4c4' : '#7cb68c', strokeOpacity: on ? 0.95 : hl ? 0.7 : 0.48, strokeWidth: 1,
           };
           return s.e ? <ellipse key={i} cx={s.e[0]} cy={s.e[1]} rx={s.e[2]} ry={s.e[3]} {...common} /> : <path key={i} d={s.d} {...common} />;
         })}

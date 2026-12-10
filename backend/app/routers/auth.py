@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -13,10 +14,12 @@ from sqlalchemy.orm import Session
 
 from ..audit import audit
 from ..db import get_db
+from ..fhir_export import build_fhir_r4_bundle
 from ..models import (Appointment, Consent, Consultation, Document, JournalEntry, LabResult, Medication, Notification,
-                      ClinicianVerification, Organization, OrganizationMembership, Profile, Report, TimelineEvent, User)
+                      ClinicianVerification, Organization, OrganizationMembership, Prescription, Profile, Report,
+                      SecureConversation, SecureMessage, TimelineEvent, User)
 from ..security import (clear_session_cookie, create_token, get_current_user, hash_password, password_problems,
-                        set_session_cookie, verify_password)
+                        require_role, set_session_cookie, verify_password)
 from ..services import iso, profile_out, user_out
 
 router = APIRouter(prefix="/api", tags=["auth"])
@@ -61,7 +64,8 @@ def register(body: RegisterIn, response: Response, db: Session = Depends(get_db)
         organization = Organization(
             name=organization_name,
             kind="pharmacy",
-            review_state="pending_review",
+            review_state="admin_approved",
+            reviewed_at=datetime.now(timezone.utc),
             created_by_user_id=user.id,
         )
         db.add(organization)
@@ -75,7 +79,7 @@ def register(body: RegisterIn, response: Response, db: Session = Depends(get_db)
             organization.id,
             commit=False,
             kind="pharmacy",
-            status="pending_review",
+            status="admin_approved",
         )
     else:
         verification = ClinicianVerification(
@@ -172,6 +176,46 @@ def export_me(user: User = Depends(get_current_user), db: Session = Depends(get_
     out = {"exported_at": datetime.now(timezone.utc).isoformat(), "user": user_out(user), "profiles": []}
     for p in profiles:
         consults = db.scalars(select(Consultation).where(Consultation.profile_id == p.id)).all()
+        prescriptions = db.scalars(
+            select(Prescription)
+            .where(Prescription.profile_id == p.id)
+            .order_by(Prescription.created_at)
+        ).all()
+        prescription_exports = []
+        for prescription in prescriptions:
+            conversation = db.scalar(
+                select(SecureConversation).where(
+                    SecureConversation.prescription_id == prescription.id
+                )
+            )
+            messages = (
+                db.scalars(
+                    select(SecureMessage)
+                    .where(SecureMessage.conversation_id == conversation.id)
+                    .order_by(SecureMessage.created_at)
+                ).all()
+                if conversation
+                else []
+            )
+            prescription_exports.append({
+                "id": prescription.id,
+                "created_at": iso(prescription.created_at),
+                "status": prescription.status,
+                "items": prescription.items,
+                "instructions": prescription.instructions,
+                "pharmacy_response": prescription.pharmacy_response,
+                "patient_authorized_at": iso(prescription.patient_authorized_at),
+                "dispensed_items": prescription.dispensed_items,
+                "dispensed_at": iso(prescription.dispensed_at),
+                "messages": [
+                    {
+                        "sender_user_id": message.sender_user_id,
+                        "content": message.content,
+                        "created_at": iso(message.created_at),
+                    }
+                    for message in messages
+                ],
+            })
         out["profiles"].append({
             "profile": profile_out(p),
             "consultations": [{"id": c.id, "created_at": iso(c.created_at), "status": c.status, "triage_level": c.triage_level,
@@ -185,6 +229,7 @@ def export_me(user: User = Depends(get_current_user), db: Session = Depends(get_
                              "collected_on": lr.collected_on} for lr in db.scalars(select(LabResult).where(LabResult.profile_id == p.id))],
             "medications": [{"name": m.name, "strength": m.strength, "instructions": m.instructions, "active": m.active}
                             for m in db.scalars(select(Medication).where(Medication.profile_id == p.id))],
+            "prescriptions": prescription_exports,
             "appointments": [{"title": a.title, "starts_at": iso(a.starts_at), "status": a.status}
                              for a in db.scalars(select(Appointment).where(Appointment.profile_id == p.id))],
             "journal": [{"transcript": j.transcript, "mood": j.mood, "at": iso(j.created_at)}
@@ -194,6 +239,40 @@ def export_me(user: User = Depends(get_current_user), db: Session = Depends(get_
         })
     audit(db, "account.export", user, "user", user.id)
     return out
+
+
+@router.get(
+    "/me/export/fhir",
+    response_class=Response,
+    responses={
+        200: {
+            "content": {"application/fhir+json": {"schema": {"type": "object"}}},
+            "description": "FHIR R4 collection Bundle",
+        }
+    },
+    summary="Export patient data as a FHIR R4 collection Bundle",
+    description=(
+        "Experimental patient-owned mapping for portability. This is a subset export, not a FHIR server, "
+        "validated implementation guide, or conformance claim."
+    ),
+)
+def export_me_fhir(user: User = Depends(require_role("patient")), db: Session = Depends(get_db)):
+    """Return the signed-in patient's owned profiles in a versioned FHIR R4 collection bundle."""
+    profiles = db.scalars(
+        select(Profile).where(Profile.owner_user_id == user.id).order_by(Profile.created_at)
+    ).all()
+    try:
+        bundle = build_fhir_r4_bundle(db, profiles)
+    except ValueError as exc:
+        # Do not return malformed records or expose data details in an API error.
+        raise HTTPException(422, "fhir_export_invalid_record") from exc
+    audit(db, "account.fhir_export", user, "user", user.id, count=len(profiles))
+    payload = json.dumps(bundle, ensure_ascii=False, separators=(",", ":"))
+    return Response(
+        content=payload,
+        media_type="application/fhir+json",
+        headers={"Content-Disposition": 'attachment; filename="medverse-fhir-r4.json"'},
+    )
 
 
 class DeleteIn(BaseModel):

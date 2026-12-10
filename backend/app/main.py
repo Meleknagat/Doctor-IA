@@ -17,7 +17,10 @@ from .routers import (
     care_relationships,
     clinician_verification,
     consultations,
+    gastroai,
     organizations,
+    pharmacy,
+    prescriptions,
     profiles,
     records,
     reports,
@@ -112,8 +115,8 @@ async def security_headers(request: Request, call_next):
 
 
 for r in (auth.router, profiles.router, consultations.router, reports.router, review.router, records.router,
-          clinician_verification.router, care_relationships.router, organizations.router, secure_messages.router,
-          system.router):
+          gastroai.router, clinician_verification.router, care_relationships.router, organizations.router, secure_messages.router,
+          pharmacy.router, prescriptions.router, system.router):
     app.include_router(r)
 
 

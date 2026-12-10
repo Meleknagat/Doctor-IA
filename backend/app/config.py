@@ -13,6 +13,15 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BACKEND_DIR / ".data"
 
 
+def normalize_database_url(url: str) -> str:
+    """Use the installed psycopg 3 driver for plain PostgreSQL connection strings."""
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://"):]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://"):]
+    return url
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=(BACKEND_DIR / ".env",), extra="ignore")
 
@@ -30,12 +39,19 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
     # AI providers (all optional; the platform works with every provider set to "none")
-    llm_provider: Literal["none", "ollama", "openai_compat", "gemini"] = "none"
+    llm_provider: Literal["none", "ollama", "openai_compat", "gemini", "medgemma"] = "none"
     llm_model: str = "qwen2.5:3b"
     ollama_url: str = "http://localhost:11434"
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_model: str = "gastro-ai:latest"
+    ollama_external_endpoint: bool = True  # loopback SSH tunnels may still target a remote host
+    ollama_timeout: int = Field(default=120, ge=1, le=300)
     openai_compat_url: str = ""
     openai_compat_key: str = ""
     gemini_api_key: str = ""
+    medgemma_url: str = ""
+    medgemma_api_key: str = ""
+    medgemma_model: str = "medgemma-2-e4b-it"
     external_llm_phi_allowed: bool = False
 
     embeddings_provider: Literal["hashing", "ollama"] = "hashing"

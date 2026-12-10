@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..audit import audit
 from ..db import get_db
+from ..interview.summary import HYPOTHESES_NOT_VALIDATED
 from ..models import Consultation, Profile, Report, ReportReview, ShareGrant, User
 from ..reports.builder import STATUS_LABELS, build_report_content, integrity_hash, render_pdf
 from ..security import clinician_is_approved, get_current_user, owned_profile
@@ -45,7 +47,11 @@ class FromConsultationIn(BaseModel):
 
 
 @router.post("")
-def create_from_consultation(body: FromConsultationIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_from_consultation(
+    body: FromConsultationIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     c = db.get(Consultation, body.consultation_id)
     if not c:
         raise HTTPException(404, "not_found")
@@ -60,6 +66,14 @@ def create_from_consultation(body: FromConsultationIn, user: User = Depends(get_
     if assessment is None:  # escalated: build a safety-only assessment
         from ..interview.summary import build_assessment
         assessment = build_assessment(frame, region_code=user.region or "TN")
+    guided_report = bool(frame.get("guided_report") and c.status == "completed")
+    if guided_report:
+        assessment = copy.deepcopy(assessment)
+        lang = assessment.get("language", "fr")
+        assessment["hypotheses_status"] = "not_validated"
+        assessment["hypotheses_note"] = HYPOTHESES_NOT_VALIDATED.get(
+            lang, HYPOTHESES_NOT_VALIDATED["en"]
+        )
     excerpt = [{"role": m.role, "text": m.content} for m in c.messages if m.role in ("patient", "assistant", "safety")]
     content = build_report_content(consultation=c, profile=profile, assessment=assessment, transcript_excerpt=excerpt)
     r = Report(profile_id=profile.id, consultation_id=c.id, status="draft", content=content,

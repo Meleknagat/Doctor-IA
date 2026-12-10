@@ -32,6 +32,7 @@ export interface Assessment {
   reported_findings: Finding[]; pertinent_negatives: Finding[]; unknown: Finding[];
   details: { id: string; label: string; value: string; provenance: string; provenance_label: string }[];
   hypotheses: { label: string; why: string; what_would_help?: string }[]; hypotheses_note: string;
+  hypotheses_status?: 'not_validated' | 'ready';
   next_steps: string[]; education: { title: string; url: string; publisher: string; license: string; retrieved_on: string; excerpt: string }[];
   disclaimer: string;
 }
@@ -50,7 +51,27 @@ export interface Report {
   created_at: string; updated_at: string; title: string; triage_level: TriageLevel | null;
   shares: { id: string; grantee: string; grantee_id: string; created_at: string; revoked_at: string | null }[];
   reviews: { id: string; decision: string; comments: string | null; corrections: unknown; reviewer: string; at: string }[];
-  content?: { assessment: Assessment; patient?: Record<string, unknown>; transcript_excerpt?: { role: string; text: string }[]; generated_at?: string; [k: string]: unknown };
+  content?: {
+    assessment: Assessment;
+    professional_summary?: {
+      cc?: string | null;
+      hpi?: Record<string, unknown>;
+      positives?: string[];
+      negatives?: string[];
+      unknown?: string[];
+      pmh?: string | null;
+      meds?: string | null;
+      allergies?: string | null;
+      triage_level?: TriageLevel;
+      rules?: string[];
+      protocol_version?: string;
+      protocol_clinically_reviewed?: boolean;
+    };
+    patient?: Record<string, unknown>;
+    transcript_excerpt?: { role: string; text: string }[];
+    generated_at?: string;
+    [k: string]: unknown;
+  };
   patient?: { display_name: string; age: number | null; sex: string } | null; shared_at?: string; share_message?: string | null;
 }
 
@@ -58,7 +79,36 @@ export interface Lab { id: string; code: string; label: string; value: number; u
 export interface Doc { id: string; filename: string; mime: string; size: number; sha256: string; status: string; doc_type: string | null; page_count: number | null; collected_on: string | null; created_at: string; labs?: Lab[]; text_preview?: string }
 export interface LabSeries { code: string; label: string; unit: string; points: Lab[]; latest: Lab; change?: { from: number; to: number; delta: number; pct: number | null; unit_mismatch: boolean } }
 export interface TimelineEvent { id: string; kind: string; title: string; detail: string | null; ref_type: string | null; ref_id: string | null; severity: number | null; at: string }
-export interface Medication { id: string; name: string; strength: string | null; instructions: string | null; prescriber: string | null; active: boolean; reminder_times: string[]; started_on: string | null; stopped_on: string | null; info_url: string; allergy_warnings: { allergy: string; reason: string }[]; logs: { scheduled_for: string; status: string; at: string }[] }
+export interface Medication { id: string; name: string; strength: string | null; instructions: string | null; prescriber: string | null; active: boolean; reminder_times: string[]; started_on: string | null; stopped_on: string | null; source?: 'dispensed' | 'patient_record'; source_prescription_id?: string | null; info_url: string; allergy_warnings: { allergy: string; reason: string }[]; logs: { scheduled_for: string; status: string; at: string }[] }
+export interface PrescriptionItem {
+  id: string;
+  name: string;
+  strength: string | null;
+  form: string;
+  dosage: string;
+  route: string;
+  frequency: string;
+  duration: string;
+  quantity: number;
+  instructions?: string | null;
+}
+export interface Prescription {
+  id: string;
+  profile_id: string;
+  patient_name: string | null;
+  clinician_name: string | null;
+  clinician_user_id: string | null;
+  pharmacy_name: string | null;
+  organization_id: string | null;
+  items: PrescriptionItem[];
+  instructions: string | null;
+  status: string;
+  pharmacy_response: string | null;
+  dispensed_items: PrescriptionItem[];
+  patient_authorized_at: string | null;
+  dispensed_at: string | null;
+  created_at: string;
+}
 export interface Appointment { id: string; title: string; clinician_name: string | null; location: string | null; starts_at: string; notes: string | null; prep_questions: string[]; report_id: string | null; handoff_clinician_id: string | null; status: 'planned' | 'done' | 'cancelled' }
 export interface JournalEntry { id: string; transcript: string; mood: number | null; energy: number | null; source: string; duration_s: number | null; tags: string[]; at: string }
 export interface Notification { id: string; kind: string; title: string; body: string | null; link: string | null; read: boolean; at: string }

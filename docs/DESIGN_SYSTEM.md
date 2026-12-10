@@ -1,24 +1,24 @@
 # MEDVERSE design system
 
-The look should be a calm, editorial clinic rather than a "health-tech dashboard": deep navy ink, warm bone paper and one clay accent.
-There are no purple gradients, no cartoon doctors and no emoji icons. Tokens live in `frontend/app/globals.css` (Tailwind v4 `@theme`); components live in `frontend/components/ui/index.tsx`.
+The interface uses bright, calm clinical surfaces with deep navy text and a premium blue/cyan accent. Patient, clinician, pharmacy and admin workspaces share a token system, but keep distinct workflows and information hierarchy.
+Keep clinical triage colors reserved for their meanings; do not make the entire product dark. Tokens live in `frontend/app/globals.css` (Tailwind v4 `@theme`); components live in `frontend/components/ui/index.tsx`.
 
 ## Colour
 
 | Role | Tokens | Use |
 |---|---|---|
-| Ink (navy) | `ink-950 #06101a` … `ink-100 #e4e9ef` | Text (`ink-900`), dark surfaces, primary buttons |
-| Bone (paper) | `bone-50 #fcfaf6`, `bone-100 #f6f1e8`, `bone-200`, `bone-300` | Page and card backgrounds |
-| Sand / umber | `sand-400/500`, `umber-600/800` | Quiet secondary detail |
-| Clay (accent) | `clay-300 … clay-700`, main `clay-500 #c46a3d` | One accent per view: eyebrows, the main call to action, links |
-| Triage | `routine #4f7a5f`, `soon #9a6b12`, `urgent #b4501f`, `emergency #b3261e`, each with a `-bg` tint | Reserved for triage and safety; never decorative |
+| Ink (navy) | `ink-950 #06111f` … `ink-100 #e8f0f6` | High-contrast text and selected dark surfaces |
+| Bone (paper) | `bone-50 #f5f9fc`, `bone-100 #eaf2f8`, `bone-200 #dce8f1`, `bone-300 #c8d8e5` | Bright page and card backgrounds |
+| Brand blue | `brand-50 #eff8ff` … `brand-900 #10365f` | Primary actions, selected navigation and role accents |
+| Cyan | `cyan-100 #e4fbff`, `cyan-200 #bff1fc`, `cyan-500 #00aeca`, `cyan-600 #08718d` | Supporting highlights, focus and informational emphasis |
+| Legacy clay utilities | `clay-300 … clay-700` | Existing components map these class names to the blue/cyan range; avoid reintroducing a brown accent |
+| Triage | `routine #166534`, `soon #854d0e`, `urgent #9a3412`, `emergency #b91c1c`, each with a `-bg` tint | Reserved for safety meaning; never decorative |
 
-Triage colours always come with a text label (`TriageBadge`), so meaning never depends on colour alone. Emergency red is used only for safety: the takeover, emergency links and destructive confirmations.
+Triage colours always come with a text label (`TriageBadge`), so meaning never depends on colour alone. Keep emergency red distinct from brand colors. Key blue/cyan text accents and muted body text were contrast-checked against the light surfaces; the full route-by-route contrast audit remains outstanding.
 
 ## Type
 
-- **Display:** Newsreader (serif), for page titles, card titles and the takeover headline.
-- **Text:** Instrument Sans, with IBM Plex Sans Arabic as the Arabic fallback in the same stack.
+- **Display and text:** Instrument Sans, with IBM Plex Sans Arabic as the Arabic fallback in the same stack.
 - **Arabic:** IBM Plex Sans Arabic first when `lang="ar"`.
 - **Mono:** IBM Plex Mono, for times, hashes, protocol versions and lab source lines (`.tabular` for numbers).
 - `.eyebrow`: small uppercase mono label above titles.
@@ -27,11 +27,11 @@ All fonts are self-hosted through `next/font` (SIL OFL); no request goes to Goog
 
 ## Shape, depth, motion
 
-- Radii are `xl 14px` and `2xl 20px`; pills are used for buttons and badges. Hairline borders use `ink-900` at about 8%.
+- Radii are `xl 18px` and `2xl 24px`; pills are used for buttons and badges. Hairline borders use a restrained navy-blue tint.
 - Two shadows: `shadow-soft` for cards and `shadow-lift` for overlays.
 - Motion: `animate-rise` on entering content and `animate-breathe` on presence indicators. Camera moves in the 3D clinic use an ease-in-out cubic dolly lasting 3.2 s.
 - **Reduced motion:** the user setting adds `html.reduce-motion`, which removes CSS animation. The 3D scene cuts straight to the consultation room instead of the camera dolly. The avatar's subtle idle motion (breathing, blinks) is kept, because it signals that the assistant is present.
-- **Grain:** `.grain` adds a subtle paper texture to dark hero surfaces.
+- **Grain:** `.grain` adds a subtle texture to selected dark informational surfaces.
 
 ## Components (`components/ui`)
 
@@ -49,13 +49,13 @@ All fonts are self-hosted through `next/font` (SIL OFL); no request goes to Goog
 
 ## Layout and language
 
-- **App shell:** a 260 px sidebar on desktop and a drawer on mobile (`role="dialog"`, closes on Escape). A thin "synthetic data" banner is always on top.
+- **App shell:** a 272 px sidebar on desktop and a 280 px drawer on mobile (`role="dialog"`, closes on Escape). A thin "synthetic data" banner is always on top.
 - **RTL:** Arabic sets `dir="rtl"`. Layout uses logical properties (`ms-`, `pe-`, `start-`, `text-start`), so it mirrors without separate styles. Directional icons flip with `rtl:rotate-180`.
 - **User text:** user-entered and assistant text uses `dir="auto"`, so mixed French/Arabic messages render correctly.
 
 ## 3D and avatar
 
-- The clinic is procedural geometry in the same palette: navy feature wall, bone plaster, oak and clay upholstery. Warm key light and a cool fill come from an `Environment` of lightformers (no external HDRI).
+- The clinic is procedural geometry with bright plaster, navy-blue feature surfaces and cyan lighting (no external HDRI). The anatomy viewer uses a light blue canvas and light accessible controls; its 2D body map remains available as a fallback.
 - Quality tiers:
   - **high:** environment lighting and contact shadows.
   - **low:** no shadows or environment lighting, no antialiasing, DPR 1.

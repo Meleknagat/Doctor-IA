@@ -25,7 +25,7 @@ def test_register_requires_strong_password(app):
     assert r.status_code == 422
 
 
-def test_pharmacy_registration_creates_pending_organization_and_no_patient_profile(app):
+def test_pharmacy_registration_creates_active_organization_and_no_patient_profile(app):
     from tests.conftest import make_client
 
     client = make_client(app)
@@ -65,9 +65,9 @@ def test_pharmacy_registration_creates_pending_organization_and_no_patient_profi
     organization = organizations.json()[0]
     assert organization["name"] == "Example pharmacy"
     assert organization["kind"] == "pharmacy"
-    assert organization["review_state"] == "pending_review"
-    assert organization["review_basis"] == "administrative_only"
-    assert "not external legal or entity verification" in organization["notice"]
+    assert organization["review_state"] == "active"
+    assert organization["review_basis"] == "not_required"
+    assert "no access to patient data" in organization["notice"]
 
     assert client.get("/api/profiles").status_code == 403
     assert client.post(
@@ -80,6 +80,144 @@ def test_pharmacy_registration_creates_pending_organization_and_no_patient_profi
     ).status_code == 403
     assert client.get("/api/review/queue").status_code == 403
     assert client.get("/api/admin/users").status_code == 403
+
+
+def test_admin_can_restore_pharmacy_role_without_granting_organization_access(new_user):
+    pharmacy, pharmacy_me = new_user("pharmacy")
+    admin, _ = new_user("admin")
+
+    changed = admin.patch(
+        f"/api/admin/users/{pharmacy_me['user']['id']}",
+        json={"role": "patient"},
+    )
+    assert changed.status_code == 200
+    assert changed.json()["role"] == "patient"
+
+    restored = admin.patch(
+        f"/api/admin/users/{pharmacy_me['user']['id']}",
+        json={"role": "pharmacy"},
+    )
+    assert restored.status_code == 200
+    assert restored.json()["role"] == "pharmacy"
+    assert pharmacy.get("/api/me").json()["user"]["role"] == "pharmacy"
+    assert pharmacy.get("/api/pharmacy/inventory?organization_id=not-a-member").status_code == 404
+
+
+def test_pharmacy_inventory_is_member_scoped_and_auditable(new_user):
+    pharmacy, pharmacy_me = new_user("pharmacy")
+    other_pharmacy, _ = new_user("pharmacy")
+    patient, _ = new_user()
+    admin, _ = new_user("admin")
+    organization = pharmacy.post(
+        "/api/organizations/request",
+        json={"name": "Scoped pharmacy inventory", "kind": "pharmacy"},
+    ).json()
+    organization_id = organization["id"]
+    inventory_url = f"/api/pharmacy/inventory?organization_id={organization_id}"
+
+    assert organization["review_state"] == "active"
+    assert pharmacy.get(inventory_url).status_code == 200
+
+    invalid_name = pharmacy.post(
+        "/api/pharmacy/inventory",
+        json={
+            "organization_id": organization_id,
+            "name": "   ",
+            "quantity_on_hand": 4,
+        },
+    )
+    assert invalid_name.status_code == 422
+    created = pharmacy.post(
+        "/api/pharmacy/inventory",
+        json={
+            "organization_id": organization_id,
+            "name": "Sample tablet",
+            "strength": "10 mg",
+            "quantity_on_hand": 8,
+            "reorder_threshold": 3,
+            "expires_on": "2027-12-31",
+        },
+    )
+    assert created.status_code == 201, created.text
+    item = created.json()
+    assert item == {
+        "id": item["id"],
+        "organization_id": organization_id,
+        "name": "Sample tablet",
+        "strength": "10 mg",
+        "quantity_on_hand": 8,
+        "reorder_threshold": 3,
+        "expires_on": "2027-12-31",
+        "created_at": item["created_at"],
+        "updated_at": item["updated_at"],
+    }
+
+    first_list = pharmacy.get(inventory_url)
+    assert first_list.status_code == 200
+    assert [row["id"] for row in first_list.json()] == [item["id"]]
+    movement_url = f"/api/pharmacy/inventory/{item['id']}/movements?organization_id={organization_id}"
+    opening = pharmacy.get(movement_url)
+    assert opening.status_code == 200
+    assert opening.json()[0]["reason"] == "opening_balance"
+    assert opening.json()[0]["quantity_change"] == 8
+
+    delivery = pharmacy.post(
+        f"/api/pharmacy/inventory/{item['id']}/adjust",
+        json={
+            "organization_id": organization_id,
+            "quantity_change": 5,
+            "reason": "delivery",
+        },
+    )
+    assert delivery.status_code == 200, delivery.text
+    assert delivery.json()["item"]["quantity_on_hand"] == 13
+    assert delivery.json()["movement"]["resulting_quantity"] == 13
+    assert pharmacy.post(
+        f"/api/pharmacy/inventory/{item['id']}/adjust",
+        json={
+            "organization_id": organization_id,
+            "quantity_change": -14,
+            "reason": "correction",
+        },
+    ).status_code == 409
+    assert pharmacy.post(
+        f"/api/pharmacy/inventory/{item['id']}/adjust",
+        json={
+            "organization_id": organization_id,
+            "quantity_change": -1,
+            "reason": "delivery",
+        },
+    ).status_code == 422
+    assert pharmacy.post(
+        f"/api/pharmacy/inventory/{item['id']}/adjust",
+        json={
+            "organization_id": organization_id,
+            "quantity_change": 0,
+            "reason": "correction",
+        },
+    ).status_code == 422
+
+    assert other_pharmacy.get(inventory_url).status_code == 404
+    assert other_pharmacy.get(
+        f"/api/pharmacy/inventory/{item['id']}/movements?organization_id={organization_id}"
+    ).status_code == 404
+    assert patient.get(inventory_url).status_code == 403
+    assert admin.get(inventory_url).status_code == 403
+    assert pharmacy.get("/api/profiles").status_code == 403
+    audit_rows = admin.get("/api/admin/audit?action=pharmacy.inventory").json()
+    assert {row["action"] for row in audit_rows} == {
+        "pharmacy.inventory.create",
+        "pharmacy.inventory.adjust",
+    }
+    assert "Sample tablet" not in str(audit_rows)
+
+    suspended = admin.post(
+        f"/api/admin/organizations/{organization_id}/review",
+        json={"decision": "suspend"},
+    )
+    assert suspended.status_code == 200
+    assert pharmacy.get(inventory_url).status_code == 403
+    assert pharmacy_me["user"]["role"] == "pharmacy"
 
 
 def test_clinician_registration_is_pending_and_has_no_clinical_access(app):
@@ -172,10 +310,53 @@ def test_organization_request_membership_and_admin_review_are_metadata_only(new_
 
     review_url = f"/api/admin/organizations/{organization['id']}/review"
     assert admin.post(review_url, json={"decision": "suspend"}).status_code == 409
-    information = admin.post(review_url, json={"decision": "request_information"})
+    assert admin.post(
+        review_url, json={"decision": "request_information"}
+    ).status_code == 422
+    information_request = "Please provide the organization's registration details."
+    information = admin.post(
+        review_url,
+        json={
+            "decision": "request_information",
+            "information_request": information_request,
+        },
+    )
     assert information.status_code == 200
     assert information.json()["review_state"] == "needs_information"
-    assert admin.post(review_url, json={"decision": "request_information"}).status_code == 409
+    messages_url = f"/api/organizations/{organization['id']}/review-messages"
+    owner_messages = requester.get(messages_url)
+    assert owner_messages.status_code == 200
+    assert owner_messages.json()[0]["content"] == information_request
+    assert owner_messages.json()[0]["author_role"] == "admin"
+    assert other.get(messages_url).status_code == 404
+    assert other.post(
+        f"/api/organizations/{organization['id']}/information-response",
+        json={"content": "Not authorized"},
+    ).status_code == 404
+    information_response = "The organization is registered in the test registry."
+    response = requester.post(
+        f"/api/organizations/{organization['id']}/information-response",
+        json={"content": information_response},
+    )
+    assert response.status_code == 200
+    assert response.json()["review_state"] == "pending_review"
+    assert requester.post(
+        f"/api/organizations/{organization['id']}/information-response",
+        json={"content": "Too late"},
+    ).status_code == 409
+    admin_messages = admin.get(messages_url)
+    assert admin_messages.status_code == 200
+    assert [message["content"] for message in admin_messages.json()] == [
+        information_request,
+        information_response,
+    ]
+    assert admin.post(
+        review_url,
+        json={
+            "decision": "request_information",
+            "information_request": "Please provide one more detail.",
+        },
+    ).status_code == 200
     approved = admin.post(review_url, json={"decision": "approve"})
     assert approved.status_code == 200
     assert approved.json()["review_state"] == "admin_approved"
@@ -192,18 +373,40 @@ def test_organization_request_membership_and_admin_review_are_metadata_only(new_
     assert {row["action"] for row in relevant} == {
         "organization.request",
         "organization.review",
+        "organization.review_messages_list",
+        "organization.information_response",
     }
     assert organization_name not in str(relevant)
+    assert information_request not in str(relevant)
+    assert information_response not in str(relevant)
     assert all(
-        set(row.get("meta") or {}).issubset({"kind", "status", "decision"})
+        set(row.get("meta") or {}).issubset({"kind", "status", "decision", "count"})
         for row in relevant
     )
+    from sqlalchemy import select, text
+
+    from app.db import SessionLocal
+    from app.models import OrganizationReviewMessage
+
+    with SessionLocal() as db:
+        message = db.scalar(
+            select(OrganizationReviewMessage).where(
+                OrganizationReviewMessage.organization_id == organization["id"]
+            )
+        )
+        assert message is not None
+        ciphertext = db.execute(
+            text(
+                "SELECT content FROM organization_review_messages WHERE id = :id"
+            ),
+            {"id": message.id},
+        ).scalar_one()
+        assert ciphertext not in {information_request, information_response}
 
 
-def test_organization_membership_and_approval_do_not_grant_patient_data_access(new_user):
+def test_organization_membership_does_not_grant_patient_data_access(new_user):
     requester, requester_me = new_user()
     patient, patient_me = new_user()
-    admin, _ = new_user("admin")
     profile_id = self_profile(patient_me)["id"]
     consultation = patient.post(
         "/api/consultations", json={"profile_id": profile_id, "language": "en"}
@@ -219,11 +422,7 @@ def test_organization_membership_and_approval_do_not_grant_patient_data_access(n
         "/api/organizations/request",
         json={"name": "Boundary test pharmacy", "kind": "pharmacy"},
     ).json()
-    review = admin.post(
-        f"/api/admin/organizations/{organization['id']}/review",
-        json={"decision": "approve"},
-    )
-    assert review.status_code == 200
+    assert organization["review_state"] == "active"
 
     assert requester.get("/api/me").json()["user"]["role"] == "patient"
     assert requester.get("/api/profiles").status_code == 200
@@ -354,6 +553,19 @@ def test_care_relationship_requires_explicit_owner_grant_and_self_profile(new_us
     assert grant.status_code == 200, grant.text
     assert grant.json()["scope"] == "profile_summary"
     assert grant.json()["profile_id"] == profile_id
+    assert grant.json()["status"] == "pending"
+    assert clinician.get("/api/clinician/care-relationships").json() == []
+    requests = clinician.get("/api/clinician/care-relationships/requests")
+    assert [row["id"] for row in requests.json()] == [grant.json()["id"]]
+    blocked_thread = patient.post(
+        "/api/conversations",
+        json={
+            "relationship_id": grant.json()["id"],
+            "content": "Must wait for clinician acceptance",
+            "accept_messaging_notice": True,
+        },
+    )
+    assert blocked_thread.status_code == 404
     assert patient.post(
         "/api/care-relationships",
         json={"profile_id": profile_id, "clinician_id": clinician_id},
@@ -437,6 +649,104 @@ def test_care_relationship_clinician_candidates_are_patient_only_and_filtered(ne
     assert make_client(app).get("/api/care-relationships/clinicians").status_code == 401
 
 
+def test_clinician_email_invitation_requires_patient_confirmation(new_user):
+    patient, patient_me = new_user()
+    invited_patient, invited_patient_me = new_user()
+    clinician, clinician_me = new_user("clinician")
+    admin, _ = new_user("admin")
+    clinician_id = clinician_me["user"]["id"]
+    approve_clinician(clinician, clinician_id, admin)
+
+    invitation = clinician.post(
+        "/api/clinician/care-relationships/invite",
+        json={"email": patient_me["user"]["email"]},
+    )
+    unknown_email = clinician.post(
+        "/api/clinician/care-relationships/invite",
+        json={"email": "not-registered@example.test"},
+    )
+    assert invitation.status_code == unknown_email.status_code == 202
+    assert invitation.json() == unknown_email.json()
+
+    relationship = patient.get("/api/care-relationships").json()[0]
+    assert relationship["status"] == "pending"
+    assert relationship["initiated_by"] == "clinician"
+    assert relationship["clinician_id"] == clinician_id
+    assert clinician.get("/api/clinician/care-relationships/requests").json() == []
+    assert clinician.get("/api/clinician/care-relationships").json() == []
+    assert clinician.get(
+        f"/api/clinician/care-relationships/{relationship['id']}/profile-summary"
+    ).status_code == 404
+    assert invited_patient.get("/api/care-relationships").json() == []
+
+    accepted = patient.post(
+        f"/api/care-relationships/{relationship['id']}/respond",
+        json={"decision": "accept"},
+    )
+    assert accepted.status_code == 200
+    assert accepted.json()["status"] == "accepted"
+    assert clinician.get(
+        f"/api/clinician/care-relationships/{relationship['id']}/profile-summary"
+    ).json()["profile"]["display_name"] == patient_me["user"]["display_name"]
+    assert clinician.post(
+        "/api/clinician/care-relationships/invite",
+        json={"email": patient_me["user"]["email"]},
+    ).status_code == 202
+    assert len(patient.get("/api/care-relationships").json()) == 1
+
+    declined_invite = clinician.post(
+        "/api/clinician/care-relationships/invite",
+        json={"email": invited_patient_me["user"]["email"]},
+    )
+    assert declined_invite.status_code == 202
+    declined_relationship = invited_patient.get("/api/care-relationships").json()[0]
+    declined = invited_patient.post(
+        f"/api/care-relationships/{declined_relationship['id']}/respond",
+        json={"decision": "reject"},
+    )
+    assert declined.status_code == 200
+    assert declined.json()["status"] == "rejected"
+    assert declined.json()["revoked_at"] is not None
+    assert clinician.get("/api/clinician/care-relationships").json() == [
+        {
+            "id": relationship["id"],
+            "profile_id": relationship["profile_id"],
+            "display_name": patient_me["profiles"][0]["display_name"],
+            "scope": "profile_summary",
+            "status": "accepted",
+            "granted_at": relationship["granted_at"],
+        }
+    ]
+
+
+def test_clinician_can_decline_a_request_and_patient_can_request_again(new_user):
+    patient, patient_me = new_user()
+    clinician, clinician_me = new_user("clinician")
+    admin, _ = new_user("admin")
+    clinician_id = clinician_me["user"]["id"]
+    approve_clinician(clinician, clinician_id, admin)
+    request_payload = {
+        "profile_id": self_profile(patient_me)["id"],
+        "clinician_id": clinician_id,
+    }
+
+    first_request = patient.post("/api/care-relationships", json=request_payload)
+    assert first_request.status_code == 200
+    first_id = first_request.json()["id"]
+    declined = clinician.post(
+        f"/api/clinician/care-relationships/{first_id}/respond",
+        json={"decision": "reject"},
+    )
+    assert declined.status_code == 200
+    assert declined.json()["status"] == "rejected"
+    assert declined.json()["revoked_at"] is not None
+
+    second_request = patient.post("/api/care-relationships", json=request_payload)
+    assert second_request.status_code == 200
+    assert second_request.json()["id"] != first_id
+    assert second_request.json()["status"] == "pending"
+
+
 def test_care_relationship_isolates_clinicians_limits_summary_and_revokes_immediately(new_user):
     patient, patient_me = new_user()
     clinician, clinician_me = new_user("clinician")
@@ -454,6 +764,24 @@ def test_care_relationship_isolates_clinicians_limits_summary_and_revokes_immedi
         json={"profile_id": profile_id, "clinician_id": clinician_id},
     ).json()
     relationship_id = grant["id"]
+    assert grant["status"] == "pending"
+    assert clinician.get("/api/clinician/care-relationships").json() == []
+    assert clinician.get(
+        f"/api/clinician/care-relationships/{relationship_id}/profile-summary"
+    ).status_code == 404
+    assert other_clinician.post(
+        f"/api/clinician/care-relationships/{relationship_id}/respond",
+        json={"decision": "accept"},
+    ).status_code == 404
+    request_list = clinician.get("/api/clinician/care-relationships/requests")
+    assert request_list.status_code == 200
+    assert [row["id"] for row in request_list.json()] == [relationship_id]
+    accepted = clinician.post(
+        f"/api/clinician/care-relationships/{relationship_id}/respond",
+        json={"decision": "accept"},
+    )
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["status"] == "accepted"
 
     from datetime import datetime, timezone
 
@@ -523,7 +851,17 @@ def test_care_relationship_isolates_clinicians_limits_summary_and_revokes_immedi
 
     active_relationships = clinician.get("/api/clinician/care-relationships")
     assert active_relationships.status_code == 200
-    assert [row["id"] for row in active_relationships.json()] == [relationship_id]
+    grants = active_relationships.json()
+    assert [row["id"] for row in grants] == [relationship_id]
+    assert set(grants[0]) == {
+        "id",
+        "profile_id",
+        "display_name",
+        "scope",
+        "status",
+        "granted_at",
+    }
+    assert grants[0]["display_name"] == self_profile(patient_me)["display_name"]
     summary_response = clinician.get(
         f"/api/clinician/care-relationships/{relationship_id}/profile-summary"
     )
@@ -560,7 +898,8 @@ def test_care_relationship_isolates_clinicians_limits_summary_and_revokes_immedi
         row["action"]
         for row in audits
     } >= {
-        "care_relationship.grant",
+        "care_relationship.request",
+        "care_relationship.accept",
         "care_relationship.revoke",
         "care_relationship.list",
         "care_relationship.read",
@@ -587,6 +926,128 @@ def test_care_relationship_isolates_clinicians_limits_summary_and_revokes_immedi
             "journal-marker",
         )
     )
+
+
+def test_clinician_appointments_only_include_explicit_self_profile_handoffs(new_user):
+    from datetime import datetime, timedelta, timezone
+
+    patient, patient_me = new_user()
+    clinician, clinician_me = new_user("clinician")
+    other_clinician, other_me = new_user("clinician")
+    admin, _ = new_user("admin")
+    clinician_id = clinician_me["user"]["id"]
+    other_id = other_me["user"]["id"]
+    approve_clinician(clinician, clinician_id, admin)
+    approve_clinician(other_clinician, other_id, admin)
+    profile_id = self_profile(patient_me)["id"]
+    starts_at = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+
+    shared = patient.post(
+        "/api/appointments",
+        json={
+            "profile_id": profile_id,
+            "title": "Shared follow-up",
+            "starts_at": starts_at,
+            "notes": "private appointment note",
+            "handoff_clinician_id": clinician_id,
+        },
+    )
+    assert shared.status_code == 200
+    unshared = patient.post(
+        "/api/appointments",
+        json={"profile_id": profile_id, "title": "Personal plan", "starts_at": starts_at},
+    )
+    assert unshared.status_code == 200
+    dependent_profile = patient.post(
+        "/api/profiles",
+        json={
+            "display_name": "Dependent patient",
+            "relationship": "child",
+            "birth_year": 2018,
+            "guardian_attestation": True,
+        },
+    )
+    assert dependent_profile.status_code == 200
+    dependent_handoff = patient.post(
+        "/api/appointments",
+        json={
+            "profile_id": dependent_profile.json()["id"],
+            "title": "Dependent plan",
+            "starts_at": starts_at,
+            "handoff_clinician_id": clinician_id,
+        },
+    )
+    assert dependent_handoff.status_code == 200
+
+    pending, _ = new_user("clinician")
+    assert pending.get("/api/clinician/appointments").status_code == 403
+    rows = clinician.get("/api/clinician/appointments")
+    assert rows.status_code == 200
+    assert rows.json() == [{
+        "id": shared.json()["id"],
+        "patient_name": self_profile(patient_me)["display_name"],
+        "title": "Shared follow-up",
+        "starts_at": shared.json()["starts_at"],
+        "status": "planned",
+    }]
+    assert other_clinician.get("/api/clinician/appointments").json() == []
+    assert "private appointment note" not in rows.text
+
+
+def test_gastroai_guided_consultation_stores_question_limit(new_user):
+    patient, me = new_user()
+    profile_id = self_profile(me)["id"]
+
+    started = patient.post(
+        "/api/consultations",
+        json={
+            "profile_id": profile_id,
+            "language": "fr",
+            "question_limit": 10,
+            "guided_report": True,
+        },
+    )
+    assert started.status_code == 200
+    assert started.json()["frame"]["question_limit"] == 10
+    assert started.json()["frame"]["guided_report"] is True
+
+    invalid = patient.post(
+        "/api/consultations",
+        json={"profile_id": profile_id, "question_limit": 12},
+    )
+    assert invalid.status_code == 422
+
+
+def test_gastroai_guided_report_discloses_unvalidated_hypotheses(new_user):
+    patient, me = new_user()
+    profile_id = self_profile(me)["id"]
+
+    consultation = patient.post(
+        "/api/consultations",
+        json={
+            "profile_id": profile_id,
+            "language": "fr",
+            "question_limit": 10,
+            "guided_report": True,
+        },
+    ).json()
+    patient.post(
+        f"/api/consultations/{consultation['id']}/turn",
+        json={"text": "J'ai mal au ventre depuis hier"},
+    )
+    finished = patient.post(
+        f"/api/consultations/{consultation['id']}/turn",
+        json={"text": "c'est tout"},
+    )
+    assert finished.status_code == 200 and finished.json()["done"]
+
+    report = patient.post(
+        "/api/reports",
+        json={"consultation_id": consultation["id"]},
+    ).json()
+    assessment = report["content"]["assessment"]
+    assert assessment["hypotheses_status"] == "not_validated"
+    assert "modèle général configuré n'est pas validé cliniquement" in assessment["hypotheses_note"]
 
 
 def test_full_consultation_report_share_review_flow(new_user):
@@ -654,6 +1115,82 @@ def test_full_consultation_report_share_review_flow(new_user):
     ).status_code == 200
     assert clinician.get(f"/api/reports/{rep['id']}").status_code == 404
     assert clinician.get("/api/review/queue").status_code == 403
+
+
+def test_clinician_assistant_uses_only_shared_structured_report_and_sources(new_user, monkeypatch):
+    import json
+
+    patient, patient_me = new_user()
+    clinician, clinician_me = new_user("clinician")
+    other_clinician, other_me = new_user("clinician")
+    admin, _ = new_user("admin")
+    approve_clinician(clinician, clinician_me["user"]["id"], admin)
+    approve_clinician(other_clinician, other_me["user"]["id"], admin)
+
+    profile_id = self_profile(patient_me)["id"]
+    consultation = patient.post(
+        "/api/consultations",
+        json={"profile_id": profile_id, "persona_id": "nour", "language": "en"},
+    ).json()
+    patient.post(
+        f"/api/consultations/{consultation['id']}/turn",
+        json={"text": "I have a cough for four days"},
+    )
+    patient.post(
+        f"/api/consultations/{consultation['id']}/turn",
+        json={"text": "that's all"},
+    )
+    report = patient.post(
+        "/api/reports",
+        json={"consultation_id": consultation["id"]},
+    ).json()
+    patient.post(
+        f"/api/reports/{report['id']}/share",
+        json={"clinician_id": clinician_me["user"]["id"]},
+    )
+
+    class StubProvider:
+        name = "test-provider"
+
+        def chat_json(self, system, user, schema, **kwargs):
+            context = json.loads(user)
+            assert "transcript_excerpt" not in context
+            assert "do not diagnose" in system
+            assert context["attributed_sources"]
+            return {
+                "summary": "Structured report summary.",
+                "review_points": ["Verify the reported symptom duration."],
+                "uncertainties": ["The report does not include an examination."],
+                "source_ids": ["source-1"],
+            }
+
+    monkeypatch.setattr("app.routers.review.safe_llm", lambda: StubProvider())
+    response = clinician.post(
+        f"/api/review/{report['id']}/assistant",
+        json={"question": "What should I verify?"},
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["summary"] == "Structured report summary."
+    assert result["sources"][0]["id"] == "source-1"
+    assert "does not diagnose" in result["disclaimer"]
+
+    forbidden = other_clinician.post(
+        f"/api/review/{report['id']}/assistant",
+        json={"question": "Review this report"},
+    )
+    assert forbidden.status_code == 404
+    assert patient.post(
+        f"/api/review/{report['id']}/assistant",
+        json={"question": "Review this report"},
+    ).status_code == 403
+
+    monkeypatch.setattr("app.routers.review.safe_llm", lambda: None)
+    unavailable = clinician.post(
+        f"/api/review/{report['id']}/assistant",
+        json={"question": "Review this report"},
+    )
+    assert unavailable.status_code == 503
 
 
 def test_emergency_halts_consultation_and_is_audited(new_user):

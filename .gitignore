@@ -20,5 +20,8 @@ frontend/e2e-results/
 frontend/e2e-report/
 *.tsbuildinfo
 
-# large source assets (licensed separately; converted copies live in frontend/public/avatars)
+# Large third-party source assets are ignored; keep only the atlas provenance manifest.
 frontend/assets-src/
+!frontend/assets-src/
+frontend/assets-src/*
+!frontend/assets-src/bodyparts3d-atlas-manifest.json

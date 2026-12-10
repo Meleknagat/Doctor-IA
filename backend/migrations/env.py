@@ -6,6 +6,7 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from app.config import get_settings, normalize_database_url
 from app.db import Base
 from app import models  # noqa: F401 - register every mapped table with Base.metadata
 
@@ -13,9 +14,14 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-database_url = os.environ.get("DATABASE_URL")
-if database_url:
-    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
+database_url = (
+    os.environ.get("ALEMBIC_DATABASE_URL")
+    or os.environ.get("DATABASE_URL")
+    or get_settings().database_url
+)
+config.set_main_option(
+    "sqlalchemy.url", normalize_database_url(database_url).replace("%", "%%")
+)
 
 target_metadata = Base.metadata
 

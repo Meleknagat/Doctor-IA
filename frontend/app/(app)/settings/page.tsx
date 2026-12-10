@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, Plus, Trash2, UserRound } from 'lucide-react';
-import { ApiError, del, get, patch, post } from '@/lib/api';
+import { ApiError, del, download, get, patch, post } from '@/lib/api';
 import { useApi } from '@/lib/hooks';
 import { LOCALES, useT } from '@/lib/i18n';
 import { useSession, type Quality } from '@/lib/store';
@@ -38,6 +38,11 @@ export default function SettingsPage() {
     a.href = url; a.download = `medverse-export-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
+  };
+  const exportFhirData = async () => {
+    setErr(null);
+    try { await download('/me/export/fhir', 'medverse-fhir-r4.json'); }
+    catch (e) { setErr(e); }
   };
   const deleteAccount = async () => {
     await post('/me/delete', { confirm: 'DELETE' });
@@ -108,8 +113,10 @@ export default function SettingsPage() {
               <Checkbox key={scope} checked={!!me.consents[scope]?.granted} onChange={(v) => consent(scope, v)} id={`consent-${scope}`}>{t(`o.${scope}`)}</Checkbox>
             ))}
             <p className="text-[13px] text-ink-500">{t('o.data')}</p>
+            {u.role === 'patient' && <p className="text-[12px] text-ink-400">{t('s.fhir_note')}</p>}
             <div className="flex flex-wrap gap-2 pt-2 border-t hairline">
               <Button variant="secondary" icon={<Download className="size-4" />} onClick={exportData} data-testid="export-data">{t('s.export')}</Button>
+              {u.role === 'patient' && <Button variant="secondary" icon={<Download className="size-4" />} onClick={exportFhirData} data-testid="export-fhir">{t('s.export.fhir')}</Button>}
               <Button variant="ghost" className="text-emergency" icon={<Trash2 className="size-4" />} onClick={() => setDelOpen(true)} data-testid="delete-account">{t('s.delete')}</Button>
             </div>
           </div>

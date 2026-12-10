@@ -29,7 +29,7 @@ The clinician dashboard now includes the existing 3D clinic scene and a count of
 2. **LiveKit transport:** self-hosted LiveKit SFU plus an Agents worker reusing the same STT, interview and TTS providers. Streaming TTS with phoneme timestamps for exact visemes.
 3. **Derja ASR:** evaluate Apache-2.0 Derja Whisper fine-tunes on a consented local test set; add Arabizi normalisation telemetry (counts only).
 4. **NHS content connector** (OGL v3) and a MedlinePlus full XML import with nightly version diffing.
-5. **FHIR export** (Patient, Condition, Observation, MedicationStatement, DocumentReference) and SMART-on-FHIR handoff.
+5. **FHIR conformance and interoperability:** validate the experimental patient-owned FHIR R4 collection export against an explicitly selected implementation guide; SMART-on-FHIR handoff remains future work.
 6. **Neural talking head** behind the `AvatarRenderer` interface, using a commercially licensed model only.
 7. **OCR** via Tesseract container; table-aware lab extraction.
 8. **Push reminders** (Web Push with VAPID) instead of in-app only.

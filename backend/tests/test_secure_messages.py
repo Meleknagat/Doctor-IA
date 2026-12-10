@@ -28,7 +28,13 @@ def _active_relationship(patient, patient_me, clinician, clinician_me, admin):
         },
     )
     assert relationship.status_code == 200, relationship.text
-    return relationship.json()
+    request = relationship.json()
+    accepted = clinician.post(
+        f"/api/clinician/care-relationships/{request['id']}/respond",
+        json={"decision": "accept"},
+    )
+    assert accepted.status_code == 200, accepted.text
+    return accepted.json()
 
 
 def test_patient_initiated_messages_are_encrypted_scoped_and_readable(new_user, app):

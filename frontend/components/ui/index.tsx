@@ -1,6 +1,10 @@
 'use client';
 import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import { AlertTriangle, Loader2, X } from 'lucide-react';
+import {
+  Activity, AlertTriangle, Bell, Boxes, CalendarClock, FileStack, FlaskConical,
+  FolderOpen, Loader2, MessageCircle, Pill, Search, UsersRound, X,
+  type LucideIcon,
+} from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import type { TriageLevel } from '@/lib/types';
 
@@ -10,7 +14,7 @@ type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'clay' | 'light
 const BTN: Record<BtnVariant, string> = {
   primary: 'bg-brand-600 text-white hover:bg-brand-700 shadow-soft',
   clay: 'bg-cyan-600 text-white hover:bg-cyan-500 shadow-soft',
-  secondary: 'bg-white text-ink-900 border hairline hover:bg-bone-200',
+  secondary: 'bg-bone-50 text-ink-900 border hairline hover:bg-bone-200',
   ghost: 'text-ink-700 hover:bg-brand-600/5',
   danger: 'bg-emergency text-white hover:brightness-110',
   light: 'bg-bone-50/10 text-bone-50 border border-bone-50/20 hover:bg-bone-50/20',
@@ -96,7 +100,7 @@ export function Field({ label, hint, error, children, className }: { label: Reac
   );
 }
 
-const inputCls = 'w-full rounded-xl border hairline bg-white px-3.5 h-11 text-[15px] text-ink-900 placeholder:text-ink-400 outline-none focus:border-cyan-600 focus:ring-4 focus:ring-cyan-200/70 transition';
+const inputCls = 'w-full rounded-xl border hairline bg-bone-50 px-3.5 h-11 text-[15px] text-ink-900 placeholder:text-ink-400 outline-none focus:border-cyan-600 focus:ring-4 focus:ring-cyan-200/70 transition';
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...p }, ref) {
   return <input ref={ref} className={cx(inputCls, className)} {...p} />;
 });
@@ -113,7 +117,7 @@ export function Checkbox({ checked, onChange, children, id }: { checked: boolean
   return (
     <label htmlFor={cid} className="flex items-start gap-3 cursor-pointer select-none group">
       <input id={cid} type="checkbox" className="peer sr-only" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span aria-hidden className="mt-0.5 grid place-items-center size-5 shrink-0 rounded-md border border-ink-300 bg-white peer-checked:bg-brand-600 peer-checked:border-brand-600 peer-focus-visible:ring-4 peer-focus-visible:ring-cyan-200/70 transition">
+      <span aria-hidden className="mt-0.5 grid place-items-center size-5 shrink-0 rounded-md border border-ink-300 bg-bone-50 peer-checked:bg-brand-600 peer-checked:border-brand-600 peer-focus-visible:ring-4 peer-focus-visible:ring-cyan-200/70 transition">
         <svg viewBox="0 0 12 12" className={cx('size-3 text-bone-50', checked ? 'opacity-100' : 'opacity-0')}><path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
       </span>
       <span className="text-[14px] leading-relaxed text-ink-700">{children}</span>
@@ -141,10 +145,42 @@ export function Spinner({ label }: { label?: string }) {
   );
 }
 
-export function Empty({ children, action, icon }: { children: ReactNode; action?: ReactNode; icon?: ReactNode }) {
+type EmptyScene = 'default' | 'appointments' | 'reports' | 'labs' | 'prescriptions' | 'patients' | 'inventory' | 'notifications' | 'search' | 'documents' | 'messages' | 'organizations';
+const EMPTY_SCENE_ICONS: Record<EmptyScene, LucideIcon> = {
+  default: Activity,
+  appointments: CalendarClock,
+  reports: FileStack,
+  labs: FlaskConical,
+  prescriptions: Pill,
+  patients: UsersRound,
+  inventory: Boxes,
+  notifications: Bell,
+  search: Search,
+  documents: FolderOpen,
+  messages: MessageCircle,
+  organizations: UsersRound,
+};
+
+export function Empty({
+  children,
+  action,
+  icon,
+  scene = 'default',
+  className,
+}: {
+  children: ReactNode;
+  action?: ReactNode;
+  icon?: ReactNode;
+  scene?: EmptyScene;
+  className?: string;
+}) {
+  const Illustration = EMPTY_SCENE_ICONS[scene];
   return (
-    <div className="flex flex-col items-center text-center gap-3 py-10 px-6 text-ink-400">
-      {icon && <div className="text-ink-300">{icon}</div>}
+    <div className={cx('flex flex-col items-center text-center gap-3 py-10 px-6 text-ink-400', className)}>
+      <div aria-hidden="true" className="relative grid size-14 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-600/10">
+        {icon ?? <Illustration className="size-6" strokeWidth={1.6} />}
+        <span className="absolute -end-1 -top-1 size-3 rounded-full border-2 border-white bg-cyan-500" />
+      </div>
       <p className="text-[14px] max-w-sm">{children}</p>
       {action}
     </div>
@@ -208,7 +244,7 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
     <div role="tablist" className="inline-flex rounded-full bg-ink-900/5 p-1 gap-1">
       {items.map((it) => (
         <button key={it.id} type="button" role="tab" aria-selected={value === it.id} onClick={() => onChange(it.id)}
-          className={cx('px-3.5 h-8 rounded-full text-[13px] font-medium transition', value === it.id ? 'bg-white text-brand-700 shadow-soft' : 'text-ink-500 hover:text-ink-800')}>
+          className={cx('px-3.5 h-8 rounded-full text-[13px] font-medium transition', value === it.id ? 'bg-bone-50 text-brand-700 shadow-soft' : 'text-ink-500 hover:text-ink-800')}>
           {it.label}
         </button>
       ))}
