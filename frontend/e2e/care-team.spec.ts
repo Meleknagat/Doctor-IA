@@ -54,19 +54,39 @@ test('patient grants and revokes summary-only access; clinician sees only the ac
   expect(candidateRows.some((candidate: { id: string }) => candidate.id === clinicianId)).toBe(true);
 
   await page.getByTestId(`grant-${clinicianId}`).click();
-  await expect(page.getByTestId('care-relationships')).toContainText(/Active consent|Autorisation active/);
+  await expect(page.getByTestId('care-relationships')).toContainText(/Pending clinician response|En attente de réponse du clinicien/);
   await expect(page.getByTestId('care-relationships')).toContainText(/profile summary only|résumé du profil uniquement/);
   const relationshipRows = await (await page.request.get('/api/care-relationships')).json();
-  const relationship = relationshipRows.find((row: { id: string; profile_id: string; clinician_id: string; revoked_at: string | null }) =>
-    row.profile_id === self.id && row.clinician_id === clinicianId && !row.revoked_at,
+  const relationship = relationshipRows.find((row: { id: string; profile_id: string; clinician_id: string; status: string; revoked_at: string | null }) =>
+    row.profile_id === self.id && row.clinician_id === clinicianId && row.status === 'pending' && !row.revoked_at,
   );
   expect(relationship).toBeTruthy();
+
+  const requestContext = await browser.newContext({ baseURL: 'http://localhost:3100' });
+  try {
+    const requestPage = await requestContext.newPage();
+    const requestErrors = watchErrors(requestPage);
+    await loginAs(requestPage, 'clinician');
+    await requestPage.goto('/care-team');
+    await requestPage.getByLabel('Language').selectOption('en');
+    const requests = requestPage.getByTestId('clinician-care-requests');
+    await expect(requests).toContainText('Care Team Patient');
+    await requests.getByTestId(`accept-care-request-${relationship.id}`).click();
+    await expect(requests).toContainText('No patient connection requests are waiting.');
+    await expect(requestPage.getByTestId('active-care-grants')).toContainText('Care Team Patient');
+    expect(requestErrors).toEqual([]);
+  } finally {
+    await requestContext.close();
+  }
+  await page.reload();
+  await page.getByLabel('Language').selectOption('en');
+  await expect(page.getByTestId('care-relationships')).toContainText(/Active consent|Autorisation active/);
 
   await page.getByTestId('profile-switcher').selectOption(dependent.id);
   await expect(page.getByRole('note')).toBeVisible();
   await expect(page.getByRole('note')).toContainText(/guardian authorization|autorisation d’un tuteur/i);
   await expect(page.getByTestId(`grant-${clinicianId}`)).toBeDisabled();
-  await expect(page.getByTestId(`grant-${clinicianId}`)).toContainText(/Grant summary access|Autoriser l’accès au résumé/);
+  await expect(page.getByTestId(`grant-${clinicianId}`)).toContainText(/Request connection|Demander une connexion/);
   await expect(page.getByTestId('care-relationships')).toHaveCount(0);
   await page.getByTestId('profile-switcher').selectOption(self.id);
   await expect(page.getByTestId('care-relationships')).toContainText(/Active consent|Autorisation active/);
@@ -82,6 +102,10 @@ test('patient grants and revokes summary-only access; clinician sees only the ac
     await expect(appointmentHandoffs).toContainText('Care Team Patient');
     await expect(appointmentHandoffs).not.toContainText('appointment private note');
     const authorizedPatients = clinicianPage.getByTestId('clinician-authorized-patient-list');
+    const patientSearch = clinicianPage.getByTestId('clinician-patient-search');
+    await patientSearch.fill('No matching patient');
+    await expect(authorizedPatients).toContainText('Aucun patient autorisé ne correspond');
+    await patientSearch.fill('Care Team Patient');
     await expect(authorizedPatients).toContainText('Care Team Patient');
     const authorizedPatientLink = authorizedPatients.getByRole('link', { name: 'Care Team Patient' });
     await expect(authorizedPatientLink).toHaveAttribute('href', `/care-team#grant-${relationship.id}`);
@@ -107,6 +131,26 @@ test('patient grants and revokes summary-only access; clinician sees only the ac
     await expect(page.getByTestId('care-relationships')).toContainText(/Revoked|Révoqué/);
     await clinicianPage.reload();
     await expect(clinicianPage.getByText(/No active patient grants|aucune autorisation active de patient/i)).toBeVisible();
+
+    const invitedPatient = await newPatient(page, { name: 'Email invited patient' });
+    await clinicianPage.goto('/doctor-portal');
+    await clinicianPage.getByTestId('clinician-patient-email').fill(invitedPatient.email);
+    await clinicianPage.getByTestId('clinician-invite-submit').click();
+    await expect(clinicianPage.getByTestId('clinician-invite-patient')).toContainText(/If an eligible account exists|Si un compte admissible existe/);
+
+    await page.goto('/care-team');
+    const invitations = page.getByTestId('patient-clinician-invitations');
+    await expect(invitations).toContainText(clinicianMe.user.display_name);
+    const incoming = (await (await page.request.get('/api/care-relationships')).json()).find(
+      (row: { initiated_by: string; status: string }) => row.initiated_by === 'clinician' && row.status === 'pending',
+    );
+    expect(incoming).toBeTruthy();
+    await invitations.getByTestId(`accept-clinician-invitation-${incoming.id}`).click();
+    await expect(invitations).toContainText(/No clinician invitations are waiting|Aucune invitation de clinicien en attente/);
+    await clinicianPage.reload();
+    await expect(clinicianPage.getByTestId('clinician-authorized-patient-list')).toContainText('Email invited patient');
+    await expect(clinicianPage.getByTestId('clinician-toolkit')).toBeVisible();
+    await expect(clinicianPage.getByTestId('clinician-tool-ai')).toBeVisible();
     expect(clinicianErrors).toEqual([]);
   } finally {
     await clinicianContext.close();

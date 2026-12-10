@@ -1,5 +1,6 @@
 from app.interview import engine as iv
 from app.interview.extractor import parse_duration, parse_severity, parse_temperature, parse_yes_no
+from app.interview.summary import build_assessment
 
 
 def run(frame, *turns):
@@ -69,6 +70,49 @@ def test_body_map_region_starts_complaint():
     res = iv.process_turn(f, "", regions=["chest"], input_mode="bodymap")
     assert res.frame["chief_complaint"]["concept"] == "chest_pain"
     assert res.frame["findings"]["chest_pain"]["method"] == "bodymap"
+
+
+def test_guided_limit_keeps_remaining_safety_questions():
+    f = iv.new_frame("fr", "nour", {"age": 30, "sex": "female"}, question_limit=2, guided_report=True)
+    f["chief_complaint"] = {"protocol": "abdominal_pain"}
+    f["asked"] = ["duration", "location"]
+
+    assert iv.plan_next(f).id == "rf_rigid"
+    assert iv.progress(f)["total"] == 8
+
+    f["asked"].extend(["rf_rigid", "rf_nausea", "rf_vomiting_blood", "rf_melena", "rf_fever", "rf_pregnancy"])
+    assert iv.plan_next(f) is None
+
+
+def test_new_frame_preserves_gastroai_guided_settings():
+    f = iv.new_frame("fr", "nour", question_limit=10, guided_report=True)
+    assert f["question_limit"] == 10
+    assert f["guided_report"] is True
+
+
+def test_assessment_marks_model_hypotheses_and_discloses_unavailable_model():
+    frame = iv.new_frame("fr", "nour")
+    frame["findings"]["abdominal_pain"] = {"present": True}
+
+    class FakeModel:
+        def chat_json(self, *_args, **_kwargs):
+            return {"hypotheses": [
+                {"label": "Néoplasie du pancréas", "why": "A severe diagnosis."},
+                {"label": "Soin à domicile", "why": "Rest at home."},
+                {"label": "Reflux gastro-œsophagien", "why": "The patient has nausea and vomiting."},
+                {"label": "Nothing to worry about", "why": "No need to consult."},
+            ]}
+
+    assessment = build_assessment(frame, llm=FakeModel())
+    assert assessment["hypotheses"] == [{
+        "label": "Reflux gastro-œsophagien",
+        "why": "Piste à discuter avec un professionnel, à partir des symptômes rapportés : Douleur abdominale.",
+        "what_would_help": "Un professionnel pourra évaluer cela à partir de l'histoire et de l'examen.",
+        "provenance": "model_hypothesis",
+    }]
+    assert "pas des diagnostics" in assessment["hypotheses_note"]
+    unavailable = build_assessment(frame)
+    assert "Aucune hypothèse IA exploitable" in unavailable["hypotheses_note"]
 
 
 def test_extractors():

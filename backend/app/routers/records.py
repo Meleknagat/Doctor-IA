@@ -221,6 +221,8 @@ def allergy_warnings(med_name: str, allergies: list[str]) -> list[dict]:
 
 def _med_out(m: Medication, allergies: list[str], logs: list[MedicationLog] | None = None) -> dict:
     return {"id": m.id, "name": m.name, "strength": m.strength, "instructions": m.instructions, "prescriber": m.prescriber,
+            "source": "dispensed" if m.source_prescription_id else "patient_record",
+            "source_prescription_id": m.source_prescription_id,
             "active": m.active, "reminder_times": m.reminder_times or [], "started_on": m.started_on, "stopped_on": m.stopped_on,
             "info_url": f"https://medlineplus.gov/search/?query={quote(m.name)}",
             "allergy_warnings": allergy_warnings(m.name, allergies),

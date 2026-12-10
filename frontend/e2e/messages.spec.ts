@@ -36,11 +36,19 @@ test('patient initiates a secure thread, clinician replies, and revocation block
     await page.goto('/care-team');
     await page.getByLabel('Language').selectOption('en');
     await page.getByTestId(`grant-${clinicianId}`).click();
+    await expect(page.getByTestId('care-relationships')).toContainText('Pending clinician response');
     const relationshipRows = await page.request.get('/api/care-relationships');
-    const relationship = (await relationshipRows.json()).find((item: { profile_id: string; clinician_id: string; revoked_at: string | null }) =>
-      item.profile_id === profile.id && item.clinician_id === clinicianId && !item.revoked_at,
+    const relationship = (await relationshipRows.json()).find((item: { id: string; profile_id: string; clinician_id: string; status: string; revoked_at: string | null }) =>
+      item.profile_id === profile.id && item.clinician_id === clinicianId && item.status === 'pending' && !item.revoked_at,
     );
     expect(relationship).toBeTruthy();
+
+    await clinicianPage.goto('/care-team');
+    await clinicianPage.getByLabel('Language').selectOption('en');
+    const careRequests = clinicianPage.getByTestId('clinician-care-requests');
+    await expect(careRequests).toContainText('Messaging Patient');
+    await careRequests.getByTestId(`accept-care-request-${relationship.id}`).click();
+    await expect(clinicianPage.getByTestId('active-care-grants')).toContainText('Messaging Patient');
 
     await page.goto('/messages');
     await page.getByLabel('Language').selectOption('en');

@@ -27,6 +27,7 @@ function ConsultationInner() {
   const router = useRouter();
   const params = useSearchParams();
   const idParam = params.get('id');
+  const guidedReport = params.get('flow') === 'gastroai';
   const { me, locale, muted, setMuted, captions, setCaptions, quality, setQuality, profileId, setProfile } = useSession();
   const profile = useProfile();
   const status = useApi<SystemStatus>('/system/status');
@@ -64,6 +65,14 @@ function ConsultationInner() {
   consultRef.current = consult;
   const busyRef = useRef(false);
   const turnSeq = useRef(0);
+  const persistReport = useCallback(async (consultationId: string) => {
+    setReportBusy(true);
+    try {
+      return await post<Report>('/reports', { consultation_id: consultationId });
+    } finally {
+      setReportBusy(false);
+    }
+  }, []);
 
   const persona = personas.data?.find((p) => p.id === (consult?.persona_id ?? personaId));
   const lang = respLang(consult?.language ?? (language === 'auto' ? locale : language));
@@ -136,6 +145,7 @@ function ConsultationInner() {
     voice.current?.setPaused(true);
     useAvatar.getState().transition('PROCESSING', 'turn');
     const optimistic: Message = { id: `local-${Date.now()}`, seq: 0, role: 'patient', text: value || `[${regs.join(', ')}]`, input_mode: inputMode, meta: regs.length ? { regions: regs } : {}, at: new Date().toISOString() };
+    let reportId: string | null = null;
     setMessages((m) => [...m, optimistic]);
     try {
       const r = await post<TurnOut>(`/consultations/${c.id}/turn`, { text: value, input_mode: inputMode, regions: regs });
@@ -145,6 +155,14 @@ function ConsultationInner() {
       const next = { ...c, status: r.status, triage_level: r.safety.level, language: (r as unknown as { frame: { language: string } }).frame?.language ?? c.language };
       setConsult(next);
       if (r.assessment) setAssessment(r.assessment);
+      if (guidedReport && r.status === 'completed') stopVoice();
+      if (guidedReport && r.status === 'completed' && r.assessment) {
+        try {
+          reportId = (await persistReport(c.id)).id;
+        } catch (reportError) {
+          setError(reportError);
+        }
+      }
       const av = useAvatar.getState();
       av.setExpression(r.safety.level === 'emergency' || r.safety.level === 'urgent' ? 'concern' : 'warm');
       if (r.safety.halt) setTakeover(true);
@@ -153,9 +171,13 @@ function ConsultationInner() {
       voice.current?.setPaused(false);
       // speak the reply; a newer turn (or barge-in) supersedes the rest of this queue
       const my = ++turnSeq.current;
-      for (const m of r.messages) {
-        if (turnSeq.current !== my) break;
-        await say(spoken(m, r.assessment));
+      if (reportId) {
+        router.push(`/reports?id=${reportId}`);
+      } else {
+        for (const m of r.messages) {
+          if (turnSeq.current !== my) break;
+          await say(spoken(m, r.assessment));
+        }
       }
     } catch (e) {
       setError(e);
@@ -169,7 +191,7 @@ function ConsultationInner() {
         voice.current?.setPaused(false);
       }
     }
-  }, [say]);
+  }, [guidedReport, persistReport, router, say]);
 
   const begin = async () => {
     if (!profile) return;
@@ -177,12 +199,19 @@ function ConsultationInner() {
     setError(null);
     setBusy(true);
     try {
-      const c = await post<Consultation>('/consultations', { profile_id: profile.id, persona_id: personaId, language, mode });
+      const c = await post<Consultation>('/consultations', {
+        profile_id: profile.id,
+        persona_id: personaId,
+        language,
+        mode,
+        question_limit: guidedReport ? 10 : 16,
+        guided_report: guidedReport,
+      });
       setConsult(c);
       setMessages(c.messages ?? []);
       setProgress(c.progress);
       setPhase('transition');
-      router.replace(`/consultation?id=${c.id}`, { scroll: false });
+      router.replace(`/consultation?id=${c.id}${guidedReport ? '&flow=gastroai' : ''}`, { scroll: false });
     } catch (e) {
       setError(e);
     } finally {
@@ -210,8 +239,21 @@ function ConsultationInner() {
       const r = await post<{ assessment: Assessment; status: Consultation['status']; message?: Message }>(`/consultations/${c.id}/finish`);
       setAssessment(r.assessment);
       setConsult({ ...c, status: r.status });
-      if (r.message) { setMessages((m) => [...m, r.message!]); void say(spoken(r.message, r.assessment)); }
       stopVoice();
+      let reportId: string | null = null;
+      if (guidedReport && r.status === 'completed') {
+        try {
+          reportId = (await persistReport(c.id)).id;
+        } catch (reportError) {
+          setError(reportError);
+        }
+      }
+      if (reportId) {
+        router.push(`/reports?id=${reportId}`);
+        return;
+      }
+      if (r.message) { setMessages((m) => [...m, r.message!]); await say(spoken(r.message, r.assessment)); }
+      if (reportId) router.push(`/reports?id=${reportId}`);
     } catch (e) {
       setError(e);
     } finally {
@@ -222,11 +264,10 @@ function ConsultationInner() {
   const createReport = async () => {
     const c = consultRef.current;
     if (!c) return;
-    setReportBusy(true);
     try {
-      const r = await post<Report>('/reports', { consultation_id: c.id });
+      const r = await persistReport(c.id);
       router.push(`/reports?id=${r.id}`);
-    } catch (e) { setError(e); setReportBusy(false); }
+    } catch (e) { setError(e); }
   };
 
   const acknowledge = async () => {

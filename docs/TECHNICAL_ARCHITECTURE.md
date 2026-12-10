@@ -14,7 +14,8 @@
 └──────────────┬──────────────────────────────────────────────┘
                │ same-origin /api/* (Next rewrite → :8000)
 ┌──────────────▼──────────── FastAPI ─────────────────────────┐
-│ routers/  auth · consent · profiles · consultations · voice │
+│ routers/  auth · consent · profiles · consultations · GastroAI│
+│           reports · voice · clinician sharing · admin        │
 │           reports · documents · timeline · medications      │
 │           appointments · journal · insights · review · admin│
 │ ┌───────────┐ ┌──────────────┐ ┌──────────┐ ┌────────────┐  │
@@ -30,6 +31,8 @@
       SQLite (dev)  |  PostgreSQL 16 + pgvector (compose)
       Optional: Ollama :11434 · Whisper (onnxruntime) · Kokoro/Piper
 ```
+
+GastroAI is a separate Ollama-backed patient-chat path (`backend/app/llm/gastroai_service.py`), configured with `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, and `OLLAMA_TIMEOUT`. Its Ollama request deliberately omits a system message so the model's existing Modelfile instructions are not replaced. The Next.js client talks only to FastAPI through the same-origin `/api` proxy. Conversations and summaries are stored in SQLite with field-level encryption. Context is opt-in per message; clinicians receive only a patient-edited summary explicitly shared with them while an accepted care relationship remains active.
 
 ## 2. Module boundaries
 
@@ -89,12 +92,12 @@ LiveKit is the **planned scale-out transport**. The `VoiceTransport` interface (
 
 ## 6. Data model (summary; full schema in DATABASE_SCHEMA.md)
 
-`users` (role: patient | clinician | admin) · `profiles` (family members; guardian consent) · `consents` · `consultations` · `messages` (encrypted consultation content) · `secure_conversations` (bound to patient-granted care relationship) · `secure_messages` (encrypted text, per-message read status) · `clinical_frames` (JSON + provenance) · `safety_events` · `reports` (status: draft → shared → approved/rejected) · `report_reviews` · `share_grants` · `documents` (encrypted blob path, sha256) · `lab_results` (analyte, value, unit, range, doc/page/line) · `medications` · `med_reminders` · `appointments` · `journal_entries` · `timeline_events` · `knowledge_sources` · `knowledge_chunks` (embedding) · `audit_log`.
+`users` (role: patient | clinician | pharmacy | admin) · `profiles` (family members; guardian consent) · `consents` · `consultations` · `messages` (encrypted consultation content) · `secure_conversations` (bound to patient-granted care relationship) · `secure_messages` (encrypted text, per-message read status) · `clinical_frames` (JSON + provenance) · `safety_events` · `reports` (status: draft → shared → approved/rejected) · `report_reviews` · `share_grants` · `documents` (encrypted blob path, sha256) · `lab_results` (analyte, value, unit, range, doc/page/line) · `medications` · `med_reminders` · `appointments` · `journal_entries` · `timeline_events` · `organizations` and `organization_memberships` · `pharmacy_inventory_items` and `pharmacy_stock_movements` (organization-scoped, manually entered, no patient linkage) · `knowledge_sources` · `knowledge_chunks` (embedding) · `audit_log`.
 
 ## 7. Configuration
 
 All settings are environment variables (`.env.example`). The main switches are:
-`DATA_MODE=synthetic|real` · `LLM_PROVIDER=none|ollama|openai_compat|gemini` · `STT_PROVIDER=none|onnx_whisper|faster_whisper` · `TTS_PROVIDER=none|kokoro|piper` · `EMBEDDINGS=hashing|ollama` · `DEFAULT_REGION=TN|FR` · `FIELD_ENCRYPTION_KEY` · `JWT_SECRET`.
+`DATA_MODE=synthetic|real` · `LLM_PROVIDER=none|ollama|openai_compat|gemini|medgemma` · `STT_PROVIDER=none|onnx_whisper|faster_whisper` · `TTS_PROVIDER=none|kokoro|piper` · `EMBEDDINGS=hashing|ollama` · `DEFAULT_REGION=TN|FR` · `FIELD_ENCRYPTION_KEY` · `JWT_SECRET`.
 
 ## 8. Deployment topology
 

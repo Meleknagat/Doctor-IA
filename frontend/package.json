@@ -8,7 +8,8 @@
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",
-    "avatars": "node scripts/prepare-avatars.mjs"
+    "avatars": "node scripts/prepare-avatars.mjs",
+    "prepare:body-map": "node scripts/prepare-body-map.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

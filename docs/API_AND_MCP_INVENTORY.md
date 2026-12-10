@@ -54,7 +54,7 @@ No MCP server was installed for this build. None was needed enough to justify ne
 | NHS website content API | OGL v3, mandatory per-instance attribution and a prominent OGL statement. Adaptation may void clinical approval ([T&Cs](https://www.nhs.uk/our-policies/terms-and-conditions/)) | Planned connector (requires API key) |
 | WHO publications | Mostly CC BY-NC-SA 3.0 IGO **[unverified: non-commercial]** | **Not ingested**: non-commercial clause conflicts with a commercial product |
 | RxNorm / RxNav (NLM) | Free API **[unverified terms]** | Planned for medication normalisation |
-| FHIR R4/R5 | Specification is CC0 **[unverified]** | Export model aligned to FHIR resources (Patient, Condition, Observation, MedicationStatement) |
+| FHIR R4 subset | Experimental patient-owned collection export | `GET /api/me/export/fhir`; no conformance validation, FHIR server, or SMART authorization |
 
 ## 4. Emergency numbers (verified sources)
 

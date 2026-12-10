@@ -43,7 +43,11 @@ class MessageIn(BaseModel):
 
 
 def _participants(db: Session, relationship: CareRelationship):
-    if relationship.revoked_at is not None or relationship.scope != PROFILE_SUMMARY_SCOPE:
+    if (
+        relationship.status != "accepted"
+        or relationship.revoked_at is not None
+        or relationship.scope != PROFILE_SUMMARY_SCOPE
+    ):
         return None
     profile = db.get(Profile, relationship.profile_id)
     patient = db.get(User, profile.owner_user_id) if profile else None
@@ -150,6 +154,7 @@ def list_conversations(
     statement = (
         select(SecureConversation)
         .join(CareRelationship, CareRelationship.id == SecureConversation.relationship_id)
+        .where(SecureConversation.prescription_id.is_(None))
         .order_by(SecureConversation.updated_at.desc())
         .limit(100)
     )
@@ -158,6 +163,7 @@ def list_conversations(
     else:
         statement = statement.where(
             SecureConversation.clinician_user_id == user.id,
+            CareRelationship.status == "accepted",
             CareRelationship.revoked_at.is_(None),
         )
 

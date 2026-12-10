@@ -66,6 +66,12 @@ test('text consultation → assessment → report → share → clinician review
   const doc = await ctx.newPage();
   const docErrors = watchErrors(doc);
   await loginAs(doc, 'clinician');
+  await doc.goto('/doctor-portal');
+  await expect(doc.getByTestId(`clinician-report-select-${reportId}`)).toBeVisible();
+  await doc.getByTestId(`clinician-report-select-${reportId}`).click();
+  for (const tool of ['clinician-tool-ai', 'clinician-tool-triage', 'clinician-tool-findings', 'clinician-tool-history', 'clinician-tool-medications', 'clinician-tool-gaps', 'clinician-tool-sources']) {
+    await expect(doc.getByTestId(tool)).toBeVisible();
+  }
   await doc.goto('/clinical-review');
   await expect(doc.getByTestId('review-queue')).toBeVisible();
   await doc.goto(`/clinical-review?report=${reportId}`);
@@ -83,6 +89,38 @@ test('text consultation → assessment → report → share → clinician review
   await expect(page.getByTestId('revoke-share')).toHaveCount(0);
   expect((await doc.request.get(`/api/reports/${reportId}`)).status()).toBe(404);
   await ctx.close();
+  expect(errors).toEqual([]);
+});
+
+test('GastroAI guided interview creates a MEDVERSE report automatically', async ({ page }) => {
+  const errors = watchErrors(page);
+  await newPatient(page);
+  await page.goto('/gastroai');
+  await page.getByTestId('gastroai-guided-consultation').click();
+  await expect(page).toHaveURL(/consultation\?flow=gastroai/);
+  await page.getByTestId('consult-language').selectOption('fr');
+  await page.getByTestId('begin-consultation').click();
+  await expect(page).toHaveURL(/consultation\?id=.*flow=gastroai/);
+
+  const transcript = page.getByTestId('transcript');
+  await expect(transcript).toContainText(/pas un médecin/i);
+  await page.getByTestId('consult-input').fill("J'ai mal au ventre depuis hier");
+  await page.getByTestId('consult-send').click();
+  await expect(transcript.locator('[data-role="assistant"]')).toHaveCount(2);
+  await page.getByTestId('consult-input').fill("c'est tout");
+  await page.getByTestId('consult-send').click();
+  await expect(page).toHaveURL(/reports\?id=/, { timeout: 30_000 });
+
+  const reportId = new URL(page.url()).searchParams.get('id')!;
+  const reportResponse = await page.request.get(`/api/reports/${reportId}`);
+  expect(reportResponse.status()).toBe(200);
+  const report = await reportResponse.json();
+  expect(report.content.assessment.hypotheses_status).toBe('not_validated');
+  const consultationResponse = await page.request.get(`/api/consultations/${report.consultation_id}`);
+  expect(consultationResponse.status()).toBe(200);
+  const consultation = await consultationResponse.json();
+  expect(consultation.frame.question_limit).toBe(10);
+  expect(consultation.frame.guided_report).toBe(true);
   expect(errors).toEqual([]);
 });
 
@@ -132,8 +170,41 @@ test('body map: 2D region selection starts a consultation about it', async ({ pa
   expect(errors).toEqual([]);
 });
 
+test('patient dashboard starts a focused consultation from its body map', async ({ page }) => {
+  const errors = watchErrors(page);
+  await newPatient(page);
+  await page.goto('/dashboard');
+  await expect(page.getByTestId('patient-dashboard')).toBeVisible();
+  const start = page.getByTestId('dashboard-map-start');
+  await expect(start).toBeDisabled();
+  await page.locator('[data-region="chest"]').first().click();
+  await expect(page.getByTestId('dashboard-selected-regions')).not.toBeEmpty();
+  await expect(start).toBeEnabled();
+  await start.click();
+  await expect(page).toHaveURL(/consultation\?id=/);
+  await expect(page.getByTestId('transcript').locator('[data-role="patient"]')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
 test('3D anatomy viewer renders', async ({ page }) => {
   await newPatient(page);
+  const atlasResponse = page.waitForResponse((response) => response.url().endsWith('/bodyparts3d-atlas.glb'));
   await page.goto('/body-map');
   await expect(page.getByTestId('anatomy-canvas').locator('canvas')).toBeVisible();
+  expect((await atlasResponse).ok()).toBeTruthy();
+  await expect(page.getByTestId('anatomy-map')).toHaveAttribute('data-atlas-loaded', 'true');
+  const canvas = await page.getByTestId('anatomy-canvas').locator('canvas').boundingBox();
+  if (!canvas) throw new Error('The 3D anatomy canvas has no visible bounds.');
+  await page.mouse.click(canvas.x + canvas.width / 2, canvas.y + canvas.height * 0.44);
+  await expect(page.getByTestId('selected-regions')).not.toBeEmpty();
+  const chest = page.locator('[data-testid="anatomy-map-region-list"] [data-region="chest"]');
+  await expect(chest).toBeVisible();
+  const organs = page.locator('[data-testid="anatomy-layer-list"] [data-layer="organs"]');
+  await organs.click();
+  await expect(page.getByTestId('anatomy-map')).toHaveAttribute('data-atlas-layer', 'organs');
+  await expect(organs).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-testid="anatomy-layer-list"] [data-layer="all"]')).toHaveAttribute('aria-pressed', 'false');
+  await chest.click();
+  await expect(chest).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('a[href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html"]')).toBeVisible();
 });

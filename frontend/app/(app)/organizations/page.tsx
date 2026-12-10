@@ -1,7 +1,7 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Badge, Button, Card, CardHeader, Empty, ErrorBox, Field, Input, PageHeader, Select, Spinner } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, Empty, ErrorBox, Field, Input, PageHeader, Select, Spinner, Textarea } from '@/components/ui';
 import { post } from '@/lib/api';
 import { fmtDateTime } from '@/lib/format';
 import { useApi } from '@/lib/hooks';
@@ -15,6 +15,12 @@ interface Organization {
   name: string;
   kind: OrganizationKind;
   review_state: OrganizationState;
+  created_at: string;
+}
+interface ReviewMessage {
+  id: string;
+  author_role: 'admin' | 'owner';
+  content: string;
   created_at: string;
 }
 
@@ -91,22 +97,139 @@ export default function OrganizationsPage() {
         <Card>
           <CardHeader title={t('org.my_list')} />
           {!!organizations.error && <div className="px-5"><ErrorBox error={organizations.error} onRetry={organizations.reload} /></div>}
-          {organizations.loading ? <Spinner /> : !organizations.data?.length ? <Empty>{t('org.empty')}</Empty> : (
+          {organizations.loading && !organizations.data ? <Spinner /> : !organizations.data?.length ? <Empty scene="organizations">{t('org.empty')}</Empty> : (
             <ul className="divide-y divide-ink-900/8" data-testid="my-organizations">
               {organizations.data.map((organization) => (
-                <li key={organization.id} className="flex flex-col sm:flex-row sm:items-center gap-3 px-5 py-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium text-ink-900">{organization.name}</p>
-                    <p className="mt-1 text-xs text-ink-500">{t(organization.kind === 'clinic' ? 'org.clinic' : 'org.pharmacy')} · {fmtDateTime(organization.created_at, locale)}</p>
-                  </div>
-                  <Badge tone={STATE_TONES[organization.review_state]}>{t(STATE_LABELS[organization.review_state])}</Badge>
-                  {organization.kind === 'pharmacy' && me?.user.role === 'pharmacy' && <Link href="/pharmacy-portal"><Button variant="light">{t('pharmacy.open')}</Button></Link>}
-                </li>
+                <MyOrganizationItem
+                  key={organization.id}
+                  organization={organization}
+                  locale={locale}
+                  isPharmacyUser={me?.user.role === 'pharmacy'}
+                  reload={organizations.reload}
+                />
               ))}
             </ul>
           )}
         </Card>
       </div>
     </>
+  );
+}
+
+function MyOrganizationItem({
+  organization,
+  locale,
+  isPharmacyUser,
+  reload,
+}: {
+  organization: Organization;
+  locale: ReturnType<typeof useSession.getState>['locale'];
+  isPharmacyUser: boolean;
+  reload: () => void | Promise<void>;
+}) {
+  const t = useT();
+  const [conversationOpen, setConversationOpen] = useState(organization.review_state === 'needs_information');
+  const [response, setResponse] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const messages = useApi<ReviewMessage[]>(
+    conversationOpen ? `/organizations/${organization.id}/review-messages` : null,
+  );
+  const canRespond = organization.review_state === 'needs_information';
+
+  const submitResponse = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!response.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await post(`/organizations/${organization.id}/information-response`, {
+        content: response.trim(),
+      });
+      setResponse('');
+      setConversationOpen(true);
+      await reload();
+      await messages.reload();
+    } catch (requestError) {
+      setError(requestError);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <li className="border-t hairline px-5 py-4" data-testid={`my-organization-${organization.id}`}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-ink-900">{organization.name}</p>
+          <p className="mt-1 text-xs text-ink-500">{t(organization.kind === 'clinic' ? 'org.clinic' : 'org.pharmacy')} · {fmtDateTime(organization.created_at, locale)}</p>
+        </div>
+        <Badge tone={STATE_TONES[organization.review_state]}>{t(STATE_LABELS[organization.review_state])}</Badge>
+        {organization.kind === 'pharmacy' && isPharmacyUser && <Link href="/pharmacy-portal"><Button variant="primary">{t('pharmacy.open')}</Button></Link>}
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          aria-expanded={conversationOpen}
+          onClick={() => setConversationOpen((open) => !open)}
+        >
+          {t(conversationOpen ? 'org.hide_conversation' : 'org.view_conversation')}
+        </Button>
+      </div>
+      {conversationOpen && (
+        <div className="mt-4 space-y-4">
+          <ReviewMessageList messages={messages.data ?? []} loading={messages.loading} locale={locale} />
+          {!!messages.error && <ErrorBox error={messages.error} onRetry={messages.reload} />}
+          {canRespond && (
+            <form onSubmit={submitResponse} className="space-y-3 rounded-xl border hairline bg-bone-100 p-4">
+              <p className="text-xs text-ink-500">{t('org.response_privacy')}</p>
+              <Field label={t('org.information_response')}>
+                {(id) => (
+                  <Textarea
+                    id={id}
+                    value={response}
+                    onChange={(event) => setResponse(event.target.value)}
+                    maxLength={2000}
+                    required
+                    data-testid="organization-information-response"
+                  />
+                )}
+              </Field>
+              {!!error && <ErrorBox error={error} />}
+              <Button type="submit" size="sm" loading={busy} disabled={busy || !response.trim()}>
+                {t('org.send_response')}
+              </Button>
+            </form>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function ReviewMessageList({
+  messages,
+  loading,
+  locale,
+}: {
+  messages: ReviewMessage[];
+  loading: boolean;
+  locale: ReturnType<typeof useSession.getState>['locale'];
+}) {
+  const t = useT();
+  if (loading) return <Spinner />;
+  if (!messages.length) return <p className="text-sm text-ink-500">{t('org.no_messages')}</p>;
+  return (
+    <ol className="space-y-3" data-testid="organization-review-messages">
+      {messages.map((message) => (
+        <li key={message.id} className="rounded-xl border hairline bg-white p-3">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-500">
+            <span>{t(message.author_role === 'admin' ? 'org.admin_author' : 'org.owner_author')}</span>
+            <time dateTime={message.created_at}>{fmtDateTime(message.created_at, locale)}</time>
+          </div>
+          <p className="whitespace-pre-wrap text-sm text-ink-900">{message.content}</p>
+        </li>
+      ))}
+    </ol>
   );
 }

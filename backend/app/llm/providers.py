@@ -117,6 +117,33 @@ class OpenAICompatProvider(LLMProvider):
         return r.json()["choices"][0]["message"]["content"]
 
 
+class MedGemmaProvider(OpenAICompatProvider):
+    """Text-only MedGemma endpoint using a configured OpenAI-compatible runtime."""
+
+    name = "medgemma"
+
+    def available(self) -> bool:
+        if not self.url:
+            return False
+        headers = {"Authorization": f"Bearer {self.key}"} if self.key else {}
+        try:
+            response = httpx.get(
+                f"{self.url}/v1/models",
+                headers=headers,
+                timeout=1.5,
+            )
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError, TypeError):
+            return False
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            return False
+        return any(
+            isinstance(model, dict) and model.get("id") == self.model
+            for model in payload["data"]
+        )
+
+
 class GeminiProvider(LLMProvider):
     name = "gemini"
     external = True
@@ -154,6 +181,8 @@ def get_llm() -> LLMProvider:
         return OllamaProvider(s.ollama_url, s.llm_model)
     if s.llm_provider == "openai_compat":
         return OpenAICompatProvider(s.openai_compat_url, s.openai_compat_key, s.llm_model)
+    if s.llm_provider == "medgemma":
+        return MedGemmaProvider(s.medgemma_url, s.medgemma_api_key, s.medgemma_model)
     if s.llm_provider == "gemini":
         return GeminiProvider(s.gemini_api_key, s.llm_model)
     return NoneProvider()

@@ -49,6 +49,33 @@ docker compose up -d api web
 
 `stamp` records the baseline revision only; it does not inspect, create, or repair tables. `upgrade head` then adds the clinician-verification table and its unique clinician index without changing existing rows. Review the migration SQL and run it against a restored backup/staging copy before production. Do not use `alembic downgrade`: these initial revisions intentionally refuse downgrade because dropping application tables or verification review records would lose data.
 
+## Supabase PostgreSQL migration
+
+Supabase can host the application's PostgreSQL database, but it does not host the FastAPI service or the uploaded document files. The migration script below copies database rows only; do not deploy file-upload/download features on an ephemeral filesystem until the encrypted files have also been moved to durable private object storage.
+
+Before importing:
+
+1. Create a Supabase project and take a separate backup of `backend/.data/medverse.db`. Stop the local API and any other process that can write to SQLite.
+2. Keep the existing `FIELD_ENCRYPTION_KEY`. If it is not already set in `backend/.env`, the development key is in the ignored file `backend/.data/dev_field_key`. Never generate a replacement for this migration. Keep `JWT_SECRET` too if existing login sessions should remain valid.
+3. In `backend/.env` (not the repository-root `.env`), set `DATABASE_URL` to the PostgreSQL connection string from Supabase. Use a connection method reachable from your machine, and include `?sslmode=require` (or stronger). Do not paste the URL into source code, commit it, or share it in chat.
+4. From the `backend` directory, migrate the empty Supabase database to the current schema:
+
+   ```powershell
+   python -m alembic upgrade head
+   ```
+
+5. Before starting the API against Supabase, run the guarded import from the same directory:
+
+   ```powershell
+   python -m scripts.migrate_sqlite_to_postgres
+   ```
+
+The importer requires the source and target schemas to be at the repository's Alembic head, checks the existing encryption key against encrypted source fields, refuses a non-empty target, copies rows in a transaction, and synchronizes PostgreSQL integer sequences. It never changes the SQLite source. If validation or copying fails, fix the cause and use a fresh/empty target rather than attempting an overwrite. To import a different SQLite file, pass `--source C:\path\to\backup.db`.
+
+After import, verify the row counts and application login before switching production traffic. Keep the database URL, `FIELD_ENCRYPTION_KEY`, and `JWT_SECRET` in deployment secrets. Run Alembic upgrades as a deployment step before starting the API.
+
+**Still separate from this database migration:** encrypted uploads currently live under `STORAGE_DIR` (locally `backend/.data/storage`). The importer does not transfer them, and Supabase Storage is not yet wired into the API. Move them to private durable storage and update the API storage adapter before relying on existing document attachments or deploying the API on a filesystem that is not persistent. Supabase alone also does not deploy the frontend or FastAPI backend.
+
 ## Production checklist
 
 1. **HTTPS.** Put a TLS reverse proxy (Caddy, Traefik, nginx) in front of `web`. Then set `COOKIE_SECURE=true` and `PUBLIC_URL=https://…`.

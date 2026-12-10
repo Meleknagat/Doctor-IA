@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" fill="none">
+  <defs>
+    <linearGradient id="base" x1="180" y1="64" x2="1515" y2="910" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F6F8FA"/>
+      <stop offset=".58" stop-color="#F2F8F8"/>
+      <stop offset="1" stop-color="#EAF4F6"/>
+    </linearGradient>
+    <radialGradient id="wash" cx="0" cy="0" r="1" gradientTransform="matrix(-580 342 -280 -475 1380 132)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#27B8C7" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#27B8C7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="capsule" x1="1115" y1="158" x2="1383" y2="445" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D9F2F0" stop-opacity=".78"/>
+      <stop offset="1" stop-color="#BFDFE3" stop-opacity=".14"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#base)" d="M0 0h1600v900H0z"/>
+  <path fill="url(#wash)" d="M0 0h1600v900H0z"/>
+  <g transform="rotate(-32 1248 292)">
+    <rect x="1114" y="195" width="268" height="194" rx="97" fill="url(#capsule)" stroke="#08718D" stroke-opacity=".16" stroke-width="2"/>
+    <path d="M1248 196v192" stroke="#08718D" stroke-opacity=".15" stroke-width="2"/>
+  </g>
+  <g stroke="#08718D" stroke-opacity=".13">
+    <path d="m1000 526 76-44 76 44v88l-76 44-76-44v-88Z"/>
+    <path d="m1152 614 76-44 76 44v88l-76 44-76-44v-88Z"/>
+    <path d="m1304 526 76-44 76 44v88l-76 44-76-44v-88Z"/>
+    <path d="m1000 702 76-44 76 44v88l-76 44-76-44v-88Z"/>
+  </g>
+  <g fill="#27B8C7" fill-opacity=".3">
+    <circle cx="1076" cy="482" r="5"/><circle cx="1228" cy="570" r="5"/>
+    <circle cx="1380" cy="482" r="5"/><circle cx="1076" cy="658" r="5"/>
+  </g>
+</svg>

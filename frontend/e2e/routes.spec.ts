@@ -1,9 +1,32 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { loginAs, newPatient, unnamedControls, watchErrors } from './helpers';
 
 /** Every route renders for the role it is meant for, without runtime errors or unnamed controls. */
 
-const PATIENT_ROUTES = ['/dashboard', '/consultation', '/symptom-checker', '/body-map', '/reports', '/health-timeline', '/medical-documents', '/medications', '/appointments', '/health-insights', '/care-team', '/messages', '/organizations', '/emergency', '/settings'];
+const PATIENT_ROUTES = ['/dashboard', '/consultation', '/symptom-checker', '/body-map', '/reports', '/health-timeline', '/medical-documents', '/medications', '/appointments', '/health-insights', '/care-team', '/messages', '/organizations', '/emergency', '/settings', '/gastroai'];
+
+function contrastRatio(element: Locator, textSelector: string) {
+  return element.evaluate((surface, selector) => {
+    const text = surface.querySelector(selector);
+    if (!text) throw new Error(`Missing contrast text element: ${selector}`);
+    const luminance = (color: string) => {
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Canvas 2D context is unavailable.');
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const channels = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    };
+    const foreground = luminance(getComputedStyle(text).color);
+    const background = luminance(getComputedStyle(surface).backgroundColor);
+    const values = [foreground, background].sort((a, b) => b - a);
+    return (values[0] + 0.05) / (values[1] + 0.05);
+  }, textSelector);
+}
 
 test('public pages render signed out', async ({ page }) => {
   const errors = watchErrors(page);
@@ -36,6 +59,48 @@ test('patient: every patient route renders', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('GastroAI assistant text and selected conversation meet contrast requirements', async ({ page }) => {
+  await loginAs(page, 'patient');
+  const me = await (await page.request.get('/api/me')).json();
+  const profile = me.profiles.find((item: { relationship: string }) => item.relationship === 'self');
+  const now = new Date().toISOString();
+  const conversation = {
+    id: 'gastroai-contrast-check',
+    profile_id: profile.id,
+    title: 'Synthetic contrast check',
+    status: 'active',
+    created_at: now,
+    updated_at: now,
+  };
+  const messages = [
+    { id: 'message-user', seq: 1, role: 'user', content: 'Synthetic test message.', created_at: now },
+    { id: 'message-assistant', seq: 2, role: 'assistant', content: 'Synthetic assistant response.', created_at: now },
+  ];
+
+  await page.route('**/api/gastroai/**', async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.endsWith('/status')) {
+      await route.fulfill({ json: { available: true, model: 'GastroAI' } });
+    } else if (pathname === '/api/gastroai/conversations') {
+      await route.fulfill({ json: [conversation] });
+    } else if (pathname.endsWith('/shares')) {
+      await route.fulfill({ json: [] });
+    } else if (pathname === `/api/gastroai/conversations/${conversation.id}`) {
+      await route.fulfill({ json: { ...conversation, messages } });
+    } else {
+      await route.continue();
+    }
+  });
+
+  await page.goto('/gastroai');
+  const assistantBubble = page.getByTestId('gastroai-message-assistant').locator('article');
+  await expect(assistantBubble).toContainText('Synthetic assistant response.');
+  expect(await contrastRatio(assistantBubble, 'p')).toBeGreaterThanOrEqual(4.5);
+
+  const selectedConversation = page.getByTestId(`gastroai-conversation-${conversation.id}`);
+  expect(await contrastRatio(selectedConversation, 'span')).toBeGreaterThanOrEqual(4.5);
+});
+
 test('patient is refused clinician and admin areas', async ({ page }) => {
   await newPatient(page);
   for (const path of ['/doctor-portal', '/clinical-review', '/pharmacy-portal', '/admin']) {
@@ -57,6 +122,13 @@ test('clinician routes render', async ({ page }) => {
       await expect(page.getByTestId('clinician-cockpit')).toBeVisible();
       await expect(page.getByTestId('clinic-canvas').or(page.getByTestId('voice-presence')).first()).toBeVisible();
       await expect(page.getByTestId('clinician-authorized-patients')).toBeVisible();
+      const reportQueue = page.getByTestId('clinician-report-queue');
+      const reportSearch = page.getByTestId('clinician-report-search');
+      await expect(reportQueue.locator('li').first()).toBeVisible();
+      await reportSearch.fill('not-in-this-queue');
+      await expect(reportQueue).toContainText('Aucun rapport partagé ne correspond');
+      await reportSearch.fill('');
+      await expect(reportQueue.locator('li').first()).toBeVisible();
     }
   }
   await expect(page.getByTestId('review-queue')).toBeVisible();
@@ -117,17 +189,53 @@ test('admin reviews a clinician request and approval enables the clinician works
   await expect(page.getByTestId('clinician-authorized-patients')).toContainText('En attente de revue interne');
 });
 
+test('admin can request organization information and then approve it', async ({ page }) => {
+  await loginAs(page, 'patient');
+  const request = await page.request.post('/api/organizations/request', {
+    data: { name: `E2E Clinic ${Date.now()}`, kind: 'clinic' },
+  });
+  expect(request.ok(), await request.text()).toBeTruthy();
+  const organization = await request.json();
+
+  await loginAs(page, 'admin');
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Organisations' }).click();
+  const review = page.getByTestId(`organization-${organization.id}`);
+  await expect(review).toContainText('En attente de revue interne');
+  await review.getByRole('button', { name: 'Demander des informations' }).click();
+  await review.getByTestId('organization-information-request').fill('Veuillez préciser les informations de la clinique.');
+  await review.locator('form').getByRole('button', { name: 'Demander des informations' }).click();
+  await expect(review).toContainText('Informations demandées');
+  await expect(review.getByTestId('organization-review-messages')).toContainText('Veuillez préciser les informations de la clinique.');
+  await review.getByRole('button', { name: 'Approuver' }).click();
+  await expect(review).toContainText('Approuvée en interne');
+  await review.getByRole('button', { name: 'Suspendre' }).click();
+  await expect(review).toContainText('Suspendue');
+  const rows = await (await page.request.get('/api/admin/organizations')).json();
+  expect(rows.find((row: { id: string }) => row.id === organization.id).review_state).toBe('suspended');
+});
+
 test('register through the UI, give consent in onboarding, land on the dashboard', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/auth');
+  const authBackgroundRequest = await page.request.get('/medverse/backgrounds/auth-glass.webp');
+  expect(authBackgroundRequest.ok()).toBeTruthy();
+  await expect.poll(() => page.locator('[aria-hidden="true"]').evaluateAll((elements) =>
+    elements.some((element) => getComputedStyle(element).backgroundImage.includes('auth-glass.webp')),
+  )).toBe(true);
   await page.getByRole('tab', { name: 'Créer un compte' }).click();
   await page.getByLabel('Votre nom').fill('Salma T.');
   await page.getByLabel('E-mail').fill(`ui-${Date.now()}@e2e.local`);
+  const password = page.getByRole('textbox', { name: 'Mot de passe' });
   // weak password is refused with an explanation
-  await page.getByLabel('Mot de passe').fill('short');
+  await password.fill('short');
+  await page.getByRole('button', { name: 'Afficher le mot de passe' }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Masquer le mot de passe' }).click();
+  await expect(password).toHaveAttribute('type', 'password');
   await page.locator('form').getByRole('button', { name: 'Créer un compte' }).click();
   await expect(page.locator('form')).toContainText(/10|caractères|mot de passe/i);
-  await page.getByLabel('Mot de passe').fill(`Ui-${Date.now()}-Strong`);
+  await password.fill(`Ui-${Date.now()}-Strong`);
   await page.locator('form').getByRole('button', { name: 'Créer un compte' }).click();
 
   await expect(page).toHaveURL(/\/onboarding/);
@@ -147,7 +255,7 @@ test('register through the UI, give consent in onboarding, land on the dashboard
   expect(errors.filter((e) => !/^422 POST \/api\/auth\/register/.test(e))).toEqual([]);
 });
 
-test('pharmacy self-registration creates an independent pending-review workspace', async ({ page }) => {
+test('pharmacy self-registration creates a workspace without patient-data access', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/auth?mode=register');
   await page.getByRole('tab', { name: 'Pharmacie' }).click();
@@ -158,9 +266,50 @@ test('pharmacy self-registration creates an independent pending-review workspace
   await page.locator('form').getByRole('button', { name: 'Créer un compte' }).click();
 
   await expect(page).toHaveURL(/\/pharmacy-portal$/);
-  await expect(page.getByTestId('pharmacy-workspace')).toContainText('En attente de revue interne');
-  await expect(page.getByTestId('pharmacy-scope-notice')).toContainText('ni aux données des patients, ni aux ordonnances, ni au stock');
+  await expect(page.getByTestId('pharmacy-inventory')).toBeVisible();
+  await expect(page.getByTestId('pharmacy-scope-notice')).toContainText('données patient, ordonnances');
   expect((await page.request.get('/api/me')).status()).toBe(200);
+  expect((await page.request.get('/api/profiles')).status()).toBe(403);
+  expect((await page.request.get('/api/review/queue')).status()).toBe(403);
+  expect(errors).toEqual([]);
+});
+
+test('pharmacy can maintain explicitly entered stock records without admin approval', async ({ page }) => {
+  const errors = watchErrors(page);
+  const email = `pharmacy-inventory-${Date.now()}@e2e.local`;
+  const password = `Inventory-${Date.now()}-Pass`;
+  await page.goto('/auth?mode=register');
+  await page.getByRole('tab', { name: 'Pharmacie' }).click();
+  await page.getByLabel('Votre nom').fill('Inventory operator');
+  await page.getByLabel('Nom de la pharmacie').fill(`E2E Stock ${Date.now()}`);
+  await page.getByLabel('E-mail').fill(email);
+  await page.getByLabel('Mot de passe').fill(password);
+  await page.locator('form').getByRole('button', { name: 'Créer un compte' }).click();
+  await expect(page).toHaveURL(/\/pharmacy-portal$/);
+
+  const organizations = await (await page.request.get('/api/me/organizations')).json();
+  expect(organizations).toHaveLength(1);
+  expect(organizations[0].review_state).toBe('active');
+
+  await page.goto('/pharmacy-portal');
+  await expect(page.getByTestId('pharmacy-inventory')).toBeVisible();
+  await expect(page.getByTestId('pharmacy-inventory-empty')).toBeVisible();
+  expect(await unnamedControls(page)).toEqual([]);
+  await page.getByLabel('Nom de l’article').fill('Stock test item');
+  await page.getByLabel('Quantité actuelle').fill('6');
+  await page.getByLabel('Seuil de stock bas').fill('2');
+  await page.getByRole('button', { name: 'Enregistrer le stock' }).click();
+  const item = page.getByTestId(/^pharmacy-item-/);
+  await expect(item).toContainText('Stock test item');
+  await expect(item).toContainText('6');
+  expect(await unnamedControls(page)).toEqual([]);
+  await item.getByRole('button', { name: 'Ajuster la quantité' }).click();
+  await item.getByLabel('Quantité actuelle').fill('4');
+  await item.getByLabel('Correction du stock').selectOption('delivery');
+  await item.getByRole('button', { name: 'Enregistrer l’ajustement' }).click();
+  await expect(item).toContainText('10');
+  await item.getByRole('button', { name: 'Historique des mouvements' }).click();
+  await expect(page.getByTestId(/^pharmacy-history-/)).toContainText('Réception enregistrée');
   expect((await page.request.get('/api/profiles')).status()).toBe(403);
   expect((await page.request.get('/api/review/queue')).status()).toBe(403);
   expect(errors).toEqual([]);

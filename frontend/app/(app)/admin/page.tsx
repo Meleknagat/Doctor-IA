@@ -7,15 +7,17 @@ import { useT, type TKey } from '@/lib/i18n';
 import { useSession } from '@/lib/store';
 import { fmtDateTime } from '@/lib/format';
 import type { SystemStatus, User } from '@/lib/types';
-import { Badge, Button, Card, CardHeader, Empty, ErrorBox, Input, PageHeader, Spinner, Stat, Tabs } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, Empty, ErrorBox, Field, Input, Spinner, Stat, Tabs, Textarea } from '@/components/ui';
+import { WorkspaceBackdrop } from '@/components/shell/WorkspaceBackdrop';
 
 interface Metrics { users_by_role: Record<string, number>; consultations: number; safety_events_by_level: Record<string, number>; reports_by_status: Record<string, number>; audit_entries: number }
 interface Audit { id: number; at: string; actor: string | null; role: string | null; action: string; object_type: string | null; object_id: string | null; meta: Record<string, unknown> | null }
 interface Rule { id: string; level: string; category: string; title: string; all_of: string[]; any_of: string[]; has_predicate: boolean }
 interface Source { id: string; title: string; url: string; publisher: string; license: string; version: string | number | null; retrieved_on: string; chunks: number }
 type OrganizationState = 'pending_review' | 'admin_approved' | 'admin_rejected' | 'needs_information' | 'suspended';
-type OrganizationDecision = 'approve' | 'reject' | 'suspend';
+type OrganizationDecision = 'approve' | 'reject' | 'request_information' | 'suspend';
 interface Organization { id: string; name: string; kind: 'clinic' | 'pharmacy'; review_state: OrganizationState; created_at: string }
+interface OrganizationReviewMessage { id: string; author_role: 'admin' | 'owner'; content: string; created_at: string }
 type ClinicianReviewState = Exclude<OrganizationState, 'admin_rejected'> | 'admin_rejected';
 type ClinicianDecision = 'approve' | 'reject' | 'request_information' | 'suspend';
 interface ClinicianVerification {
@@ -58,8 +60,17 @@ export default function AdminPage() {
   };
 
   return (
-    <>
-      <PageHeader title={t('nav.admin')} eyebrow={status.data ? `data mode: ${status.data.data_mode}` : undefined} />
+    <div className="role-workspace relative isolate -mx-4 -my-8 min-h-[calc(100dvh-5rem)] overflow-hidden px-4 py-8 text-ink-900 md:-mx-8 md:px-8 md:py-10">
+      <WorkspaceBackdrop scene="admin" />
+      <div className="relative z-10 mx-auto max-w-7xl">
+      <header className="mb-8 flex flex-col gap-3 border-b border-brand-600/15 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="eyebrow text-cyan-600">{t('ad.ops_eyebrow')}</p>
+          <h1 className="mt-2 font-display text-4xl leading-tight tracking-tight sm:text-5xl">{t('nav.admin')}</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-600">{t('ad.overview')}</p>
+        </div>
+        {status.data && <Badge tone="neutral">{status.data.data_mode}</Badge>}
+      </header>
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-8" data-testid="admin-metrics">
         <Stat label="Users" value={metrics.data ? Object.values(metrics.data.users_by_role).reduce((a, b) => a + b, 0) : '—'} sub={metrics.data && Object.entries(metrics.data.users_by_role).map(([k, v]) => `${k} ${v}`).join(' · ')} />
         <Stat label="Consultations" value={metrics.data?.consultations ?? '—'} />
@@ -67,7 +78,7 @@ export default function AdminPage() {
         <Stat label="Reports" value={metrics.data ? Object.values(metrics.data.reports_by_status).reduce((a, b) => a + b, 0) : '—'} sub={metrics.data && Object.entries(metrics.data.reports_by_status).map(([k, v]) => `${k} ${v}`).join(' · ')} />
         <Stat label={t('ad.audit')} value={metrics.data?.audit_entries ?? '—'} />
       </div>
-      <div className="mb-4"><Tabs value={tab} onChange={setTab} items={[
+      <div className="mb-4 rounded-full bg-ink-900/5 p-1 [&_[role=tablist]]:bg-transparent"><Tabs value={tab} onChange={setTab} items={[
         { id: 'users', label: t('ad.users') },
         { id: 'clinicians', label: t('ad.clinician_review') },
         { id: 'audit', label: t('ad.audit') },
@@ -89,7 +100,7 @@ export default function AdminPage() {
                     <td className="text-ink-600">{u.email}</td>
                     <td>
                       <select value={u.role} disabled={u.id === me?.user.id} onChange={(e) => update(u, { role: e.target.value })} className="h-8 rounded-lg border hairline bg-white px-2 text-[13px]" aria-label={`role ${u.display_name}`}>
-                        {['patient', 'clinician', 'admin'].map((r) => <option key={r} value={r}>{r}</option>)}
+                        {['patient', 'pharmacy', 'clinician', 'admin'].map((r) => <option key={r} value={r}>{r}</option>)}
                       </select>
                     </td>
                     <td className="text-ink-400">{fmtDateTime(u.created_at, locale)}</td>
@@ -108,7 +119,7 @@ export default function AdminPage() {
           <CardHeader title={t('ad.clinician_review')} eyebrow={t('ad.clinician_review_notice')} />
           {!!clinicianVerifications.error && <div className="px-5"><ErrorBox error={clinicianVerifications.error} onRetry={clinicianVerifications.reload} /></div>}
           <div className="px-5 pb-5" data-testid="admin-clinician-verifications">
-            {clinicianVerifications.loading ? <Spinner /> : !clinicianVerifications.data?.length ? <Empty>{t('ad.clinician_review_empty')}</Empty> : (
+            {clinicianVerifications.loading ? <Spinner /> : !clinicianVerifications.data?.length ? <Empty scene="patients">{t('ad.clinician_review_empty')}</Empty> : (
               <ul className="divide-y divide-ink-900/8">
                 {clinicianVerifications.data.map((verification) => (
                   <ClinicianVerificationItem key={verification.clinician_user_id} verification={verification} locale={locale} reload={clinicianVerifications.reload} />
@@ -179,7 +190,7 @@ export default function AdminPage() {
           <CardHeader title={t('org.review_title')} eyebrow={t('org.notice')} />
           {!!organizations.error && <div className="px-5"><ErrorBox error={organizations.error} onRetry={organizations.reload} /></div>}
           <div className="px-5 pb-5" data-testid="admin-organizations">
-            {organizations.loading ? <Spinner /> : !organizations.data?.length ? <Empty>{t('org.review_empty')}</Empty> : (
+            {organizations.loading ? <Spinner /> : !organizations.data?.length ? <Empty scene="organizations">{t('org.review_empty')}</Empty> : (
               <ul className="divide-y divide-ink-900/8">
                 {organizations.data.map((organization) => (
                   <OrganizationReviewItem key={organization.id} organization={organization} reload={organizations.reload} />
@@ -189,7 +200,8 @@ export default function AdminPage() {
           </div>
         </Card>
       )}
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -250,10 +262,17 @@ function ClinicianVerificationItem({ verification, locale, reload }: {
 
 function OrganizationReviewItem({ organization, reload }: { organization: Organization; reload: () => void | Promise<void> }) {
   const t = useT();
+  const { locale } = useSession();
   const [busy, setBusy] = useState<OrganizationDecision | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [informationRequest, setInformationRequest] = useState('');
+  const [requestFormOpen, setRequestFormOpen] = useState(false);
+  const [conversationOpen, setConversationOpen] = useState(organization.review_state === 'needs_information');
+  const messages = useApi<OrganizationReviewMessage[]>(
+    conversationOpen ? `/organizations/${organization.id}/review-messages` : null,
+  );
   const decisions: OrganizationDecision[] = organization.review_state === 'pending_review'
-    ? ['approve', 'reject']
+    ? ['approve', 'reject', 'request_information']
     : organization.review_state === 'needs_information'
       ? ['approve', 'reject']
       : organization.review_state === 'admin_approved'
@@ -262,6 +281,7 @@ function OrganizationReviewItem({ organization, reload }: { organization: Organi
   const labels: Record<OrganizationDecision, string> = {
     approve: t('org.approve'),
     reject: t('org.reject'),
+    request_information: t('cv.request_information'),
     suspend: t('org.suspend'),
   };
   const stateLabels: Record<OrganizationState, 'org.pending_review' | 'org.admin_approved' | 'org.admin_rejected' | 'org.needs_information' | 'org.suspended'> = {
@@ -272,11 +292,18 @@ function OrganizationReviewItem({ organization, reload }: { organization: Organi
     suspended: 'org.suspended',
   };
 
-  const review = async (decision: OrganizationDecision) => {
+  const review = async (decision: OrganizationDecision, requestText?: string) => {
     setBusy(decision);
     setError(null);
     try {
-      await post(`/admin/organizations/${organization.id}/review`, { decision });
+      await post(`/admin/organizations/${organization.id}/review`, decision === 'request_information'
+        ? { decision, information_request: requestText?.trim() }
+        : { decision });
+      if (decision === 'request_information') {
+        setInformationRequest('');
+        setRequestFormOpen(false);
+        setConversationOpen(true);
+      }
       await reload();
     } catch (requestError) {
       setError(requestError);
@@ -294,12 +321,78 @@ function OrganizationReviewItem({ organization, reload }: { organization: Organi
         </div>
         <div className="flex flex-wrap gap-2">
           {decisions.map((decision) => (
-            <Button key={decision} size="sm" variant={decision === 'reject' || decision === 'suspend' ? 'danger' : 'secondary'} loading={busy === decision} disabled={busy !== null} onClick={() => review(decision)}>
+            <Button
+              key={decision}
+              type="button"
+              size="sm"
+              variant={decision === 'reject' || decision === 'suspend' ? 'danger' : 'secondary'}
+              loading={busy === decision}
+              disabled={busy !== null}
+              onClick={() => decision === 'request_information' ? setRequestFormOpen(true) : review(decision)}
+            >
               {labels[decision]}
             </Button>
           ))}
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            aria-expanded={conversationOpen}
+            onClick={() => setConversationOpen((open) => !open)}
+          >
+            {t(conversationOpen ? 'org.hide_conversation' : 'org.view_conversation')}
+          </Button>
         </div>
       </div>
+      {requestFormOpen && (
+        <form
+          className="mt-4 space-y-3 rounded-xl border hairline bg-bone-100 p-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void review('request_information', informationRequest);
+          }}
+        >
+          <Field label={t('org.information_request')} hint={t('org.response_privacy')}>
+            {(id) => (
+              <Textarea
+                id={id}
+                value={informationRequest}
+                onChange={(event) => setInformationRequest(event.target.value)}
+                maxLength={1000}
+                required
+                data-testid="organization-information-request"
+              />
+            )}
+          </Field>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" loading={busy === 'request_information'} disabled={busy !== null || !informationRequest.trim()}>
+              {labels.request_information}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" disabled={busy !== null} onClick={() => setRequestFormOpen(false)}>
+              {t('c.cancel')}
+            </Button>
+          </div>
+        </form>
+      )}
+      {conversationOpen && (
+        <div className="mt-4" data-testid="organization-review-messages">
+          {messages.loading ? <Spinner /> : messages.error ? <ErrorBox error={messages.error} onRetry={messages.reload} /> : !messages.data?.length ? (
+            <Empty scene="messages">{t('org.no_messages')}</Empty>
+          ) : (
+            <ol className="space-y-3">
+              {messages.data.map((message) => (
+                <li key={message.id} className="rounded-xl border hairline bg-bone-100 p-3">
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-500">
+                    <span>{t(message.author_role === 'admin' ? 'org.admin_author' : 'org.owner_author')}</span>
+                    <time dateTime={message.created_at}>{fmtDateTime(message.created_at, locale)}</time>
+                  </div>
+                  <p className="whitespace-pre-wrap text-sm text-ink-900">{message.content}</p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
       {!!error && <div className="mt-3"><ErrorBox error={error} /></div>}
     </li>
   );

@@ -1,12 +1,10 @@
 """Adaptive medical interview engine.
 
-One call = one patient turn. Pipeline: extract → merge with provenance → SAFETY → plan next slot
-→ phrase. Works fully without an LLM; when one is configured it can only add information
-(provenance "extracted", method "llm") and add hypotheses labelled as such.
+One call = one patient turn. Deterministic extraction feeds the safety engine and question planner;
+the model is reserved for clearly labelled, non-diagnostic report hypotheses.
 """
 from __future__ import annotations
 
-import logging
 import random
 import re
 from dataclasses import dataclass, field
@@ -17,8 +15,6 @@ from ..safety.rules import LEVEL_ORDER
 from . import protocols as P
 from .extractor import extract, parse_list, parse_yes_no
 from .labels import CONCEPTS, lbl
-
-log = logging.getLogger("medverse.interview")
 
 MAX_QUESTIONS = 16
 _FINISH = re.compile(
@@ -35,12 +31,21 @@ REGION_COMPLAINT = {
 }
 
 
-def new_frame(language: str, persona: str, patient: dict | None = None, profile_prefill: dict | None = None) -> dict:
+def new_frame(
+    language: str,
+    persona: str,
+    patient: dict | None = None,
+    profile_prefill: dict | None = None,
+    question_limit: int = MAX_QUESTIONS,
+    guided_report: bool = False,
+) -> dict:
     frame = {
         "version": 1,
         "language": language,
         "persona": persona,
         "patient": patient or {},
+        "question_limit": question_limit,
+        "guided_report": guided_report,
         "chief_complaint": None,
         "findings": {},
         "fields": {},
@@ -121,7 +126,17 @@ def _slot_applicable(frame: dict, slot_id: str) -> bool:
 def plan_next(frame: dict) -> P.Slot | None:
     cc = frame.get("chief_complaint") or {}
     protocol = P.PROTOCOLS.get(cc.get("protocol") or "general", P.PROTOCOLS["general"])
-    if len(frame["asked"]) >= MAX_QUESTIONS:
+    question_limit = frame.get("question_limit", MAX_QUESTIONS)
+    if len(frame["asked"]) >= question_limit:
+        for sid in protocol:
+            slot = P.SLOTS[sid]
+            if (
+                slot.kind == "yesno"
+                and sid not in frame["asked"]
+                and _slot_applicable(frame, sid)
+                and not _slot_filled(frame, slot)
+            ):
+                return slot
         return None
     for sid in protocol:
         slot = P.SLOTS[sid]
@@ -135,8 +150,14 @@ def progress(frame: dict) -> dict:
     cc = frame.get("chief_complaint") or {}
     protocol = P.PROTOCOLS.get(cc.get("protocol") or "general", P.PROTOCOLS["general"])
     applicable = [s for s in protocol if _slot_applicable(frame, s)]
-    covered = [s for s in applicable if s in frame["asked"] or _slot_filled(frame, P.SLOTS[s])]
-    return {"covered": len(covered), "total": len(applicable), "protocol": cc.get("protocol")}
+    question_limit = frame.get("question_limit", MAX_QUESTIONS)
+    included = applicable[:question_limit]
+    included.extend(
+        sid for sid in applicable[question_limit:]
+        if P.SLOTS[sid].kind == "yesno"
+    )
+    covered = [s for s in included if s in frame["asked"] or _slot_filled(frame, P.SLOTS[s])]
+    return {"covered": len(covered), "total": len(included), "protocol": cc.get("protocol")}
 
 
 def _apply_answer(frame: dict, slot: P.Slot, text: str, ex: dict, regions: list[str]) -> str:
@@ -219,44 +240,6 @@ def _choose_complaint(frame: dict, ex: dict, text: str, regions: list[str]) -> N
             return
 
 
-def _llm_enrich(frame: dict, transcript: str, llm) -> None:
-    """Optional: structured extraction by an LLM. Only fills empty fields / adds present findings."""
-    schema = {
-        "type": "object",
-        "properties": {
-            "symptoms_present": {"type": "array", "items": {"type": "string", "enum": sorted(CONCEPTS)}},
-            "duration_hours": {"type": ["number", "null"]},
-            "severity_0_10": {"type": ["integer", "null"], "minimum": 0, "maximum": 10},
-            "onset": {"type": ["string", "null"], "enum": ["sudden", "gradual", None]},
-            "aggravating": {"type": ["string", "null"]},
-            "relieving": {"type": ["string", "null"]},
-        },
-        "required": ["symptoms_present"],
-    }
-    system = (
-        "You extract structured clinical facts from a patient's own words. Only extract what the patient "
-        "explicitly said. Never infer diagnoses. Use null when unknown. Output JSON only."
-    )
-    try:
-        data = llm.chat_json(system, transcript[-4000:], schema, timeout=25.0)
-    except Exception as e:  # noqa: BLE001 - LLM is optional; never break the interview
-        log.info("llm extraction skipped: %s", type(e).__name__)
-        return
-    for c in data.get("symptoms_present") or []:
-        if c in CONCEPTS and c not in frame["findings"]:
-            _set_finding(frame, c, True, "extracted", "llm")
-    if isinstance(data.get("duration_hours"), (int, float)):
-        _set_field(frame, "duration", float(data["duration_hours"]), "extracted", "llm")
-    sev = data.get("severity_0_10")
-    if isinstance(sev, int) and 0 <= sev <= 10:
-        _set_field(frame, "severity", sev, "extracted", "llm")
-    if data.get("onset") in ("sudden", "gradual"):
-        _set_field(frame, "onset", data["onset"], "extracted", "llm")
-    for k in ("aggravating", "relieving"):
-        if isinstance(data.get(k), str) and data[k].strip():
-            _set_field(frame, k, data[k].strip()[:200], "extracted", "llm")
-
-
 def _q(slot: P.Slot, lang: str) -> dict:
     chips = slot.chips.get(lang) if slot.chips else (P.YN[lang] if slot.kind == "yesno" else None)
     return {"role": "assistant", "kind": "question", "slot": slot.id, "text": slot.q[lang], "chips": chips}
@@ -269,8 +252,6 @@ def process_turn(
     input_mode: str = "text",
     regions: list[str] | None = None,
     region_code: str = "TN",
-    llm=None,
-    transcript: str = "",
 ) -> TurnResult:
     text = (text or "").strip()
     regions = list(regions or [])
@@ -333,11 +314,7 @@ def process_turn(
 
     _choose_complaint(frame, ex, text, regions)
 
-    # 3) optional LLM enrichment (raise-only)
-    if llm is not None and text:
-        _llm_enrich(frame, transcript or text, llm)
-
-    # 4) SAFETY — deterministic, every turn
+    # 3) SAFETY — deterministic, every turn
     assessment = safety.evaluate(frame, lang=lang, region=region_code)
     prev_level = frame["safety"].get("level", "routine")
     frame["safety"] = {
@@ -365,7 +342,7 @@ def process_turn(
         messages.append(msg)
         return TurnResult(messages, assessment.to_dict(), frame, False, progress(frame), events)
 
-    # 5) no complaint identified yet → clarify (max twice), then fall back to a general protocol
+    # 4) no complaint identified yet → clarify (max twice), then fall back to a general protocol
     if not frame.get("chief_complaint"):
         if frame["clarify_count"] < 2 and text:
             frame["clarify_count"] += 1
@@ -373,7 +350,7 @@ def process_turn(
             return TurnResult(messages, assessment.to_dict(), frame, False, progress(frame), events)
         frame["chief_complaint"] = {"concept": None, "protocol": "general", "text": text[:300], "provenance": "patient_reported", "method": "free_text", "turn": frame["turn"]}
 
-    # 6) finish request or plan the next question
+    # 5) finish request or plan the next question
     slot = None if wants_finish else plan_next(frame)
     if slot is None:
         frame["done"] = True

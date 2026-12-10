@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Activity, Bell, BookOpenText, Building2, CalendarClock, ClipboardCheck, FileStack, FlaskConical, HeartPulse, LayoutGrid, LogOut, Menu, MessageCircle, Pill,
+  Activity, Bell, BookOpenText, BrainCircuit, Building2, CalendarClock, ClipboardCheck, FileStack, FlaskConical, HeartPulse, LayoutGrid, LogOut, Menu, MessageCircle, Pill,
   Settings, ShieldAlert, ShieldCheck, Stethoscope, UserRound, Waypoints, X,
 } from 'lucide-react';
 import { post } from '@/lib/api';
@@ -12,13 +12,16 @@ import { LOCALES, useT, type TKey } from '@/lib/i18n';
 import { useSession } from '@/lib/store';
 import { fmtRelative } from '@/lib/format';
 import type { Notification, Role } from '@/lib/types';
-import { Spinner, cx } from '@/components/ui';
+import { Empty, Spinner, cx } from '@/components/ui';
 import { Logo } from './Logo';
+import { WorkspaceBackdrop } from './WorkspaceBackdrop';
+import type { WorkspaceScene } from '@/lib/visual-assets';
 
 type NavItem = { href: string; key: TKey; icon: typeof Activity; roles: Role[] };
 const NAV: { group: TKey; items: NavItem[] }[] = [
   { group: 'nav.group.care', items: [
     { href: '/dashboard', key: 'nav.dashboard', icon: LayoutGrid, roles: ['patient'] },
+    { href: '/gastroai', key: 'nav.gastroai', icon: BrainCircuit, roles: ['patient'] },
     { href: '/consultation', key: 'nav.consultation', icon: Stethoscope, roles: ['patient'] },
     { href: '/symptom-checker', key: 'nav.symptom', icon: ClipboardCheck, roles: ['patient'] },
     { href: '/body-map', key: 'nav.bodymap', icon: Waypoints, roles: ['patient'] },
@@ -59,6 +62,24 @@ export const homeFor = (role?: Role) => (
         : '/dashboard'
 );
 
+function sceneForRoute(path: string, role?: Role): WorkspaceScene | null {
+  if (['/emergency', '/dashboard', '/doctor-portal', '/pharmacy-portal', '/admin', '/gastroai'].includes(path)) {
+    return null;
+  }
+  if (path === '/consultation') return 'assistant';
+  if (path === '/clinical-review') return 'doctor';
+  if (path === '/care-team' || path === '/messages') {
+    return role === 'clinician' ? 'doctor' : role === 'pharmacy' ? 'pharmacy' : 'patient';
+  }
+  if (path === '/organizations' || path === '/settings') {
+    return role === 'clinician' ? 'doctor' : role === 'pharmacy' ? 'pharmacy' : role === 'admin' ? 'admin' : 'patient';
+  }
+  if (role === 'clinician') return 'doctor';
+  if (role === 'pharmacy') return 'pharmacy';
+  if (role === 'admin') return 'admin';
+  return 'patient';
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useT();
   const path = usePathname();
@@ -76,6 +97,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const forbidden = !!me && !!allowed && !allowed.includes(me.user.role);
   const clinicianVerificationLoading = isRestrictedClinicianRoute && !verificationResolved;
   const clinicianReviewRequired = isRestrictedClinicianRoute && verificationResolved && !clinicianApproved;
+  const role = me?.user.role;
+  const scene = sceneForRoute(path, role);
 
   useEffect(() => {
     if (!loaded) return;
@@ -89,7 +112,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (!loaded || (!me && !isPublic) || forbidden || clinicianVerificationLoading || clinicianReviewRequired) return <div className="min-h-dvh grid place-items-center"><Spinner /></div>;
 
-  const role = me?.user.role;
   const signOut = async () => {
     await post('/auth/logout').catch(() => undefined);
     setMe(null);
@@ -104,14 +126,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         if (!items.length) return null;
         return (
           <div key={g.group}>
-            <div className="eyebrow text-bone-300 px-3 mb-2">{t(g.group)}</div>
+            <div className="eyebrow text-ink-400 px-3 mb-2">{t(g.group)}</div>
             <ul className="flex flex-col gap-0.5">
               {items.map((i) => {
                 const active = path === i.href || path.startsWith(i.href + '/');
                 return (
                   <li key={i.href}>
                     <Link href={i.href} aria-current={active ? 'page' : undefined}
-                      className={cx('flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] transition', active ? 'bg-brand-600 text-white shadow-soft' : 'text-bone-200 hover:bg-white/10 hover:text-white')}>
+                      className={cx('flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium transition-colors', active ? 'bg-brand-700 text-white shadow-soft' : 'text-ink-600 hover:bg-brand-600/5 hover:text-ink-900')}>
                       <i.icon className="size-[17px] shrink-0" aria-hidden strokeWidth={1.7} />
                       {t(i.key)}
                     </Link>
@@ -124,13 +146,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       })}
       <ul className="flex flex-col gap-0.5">
         <li>
-          <Link href="/emergency" className={cx('flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] transition', path === '/emergency' ? 'bg-emergency text-white' : 'text-red-200 hover:bg-emergency/20 hover:text-white')}>
+          <Link href="/emergency" className={cx('flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium transition-colors', path === '/emergency' ? 'bg-emergency text-white' : 'text-emergency hover:bg-emergency-bg')}>
             <ShieldAlert className="size-[17px]" aria-hidden strokeWidth={1.8} /> {t('nav.emergency')}
           </Link>
         </li>
         {me && (
           <li>
-            <Link href="/settings" className={cx('flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] transition', path === '/settings' ? 'bg-brand-600 text-white shadow-soft' : 'text-bone-200 hover:bg-white/10 hover:text-white')}>
+            <Link href="/settings" className={cx('flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] font-medium transition-colors', path === '/settings' ? 'bg-brand-700 text-white shadow-soft' : 'text-ink-600 hover:bg-brand-600/5 hover:text-ink-900')}>
               <Settings className="size-[17px]" aria-hidden strokeWidth={1.7} /> {t('nav.settings')}
             </Link>
           </li>
@@ -140,31 +162,31 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
-      <aside className="hidden lg:flex flex-col gap-8 border-e border-white/10 bg-ink-950 px-4 py-6 sticky top-0 h-dvh overflow-y-auto scroll-thin">
-        <Link href={me ? homeFor(role) : '/'} className="px-2"><Logo light /></Link>
+    <div className="min-h-dvh lg:grid lg:grid-cols-[272px_1fr]">
+      <aside className="app-sidebar hidden lg:flex flex-col gap-8 border-e px-4 py-6 sticky top-0 h-dvh overflow-y-auto scroll-thin">
+        <Link href={me ? homeFor(role) : '/'} className="px-2"><Logo /></Link>
         {nav}
         {me && (
-          <button onClick={signOut} className="mt-auto flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] text-bone-300 hover:bg-white/10 hover:text-white">
+          <button onClick={signOut} className="mt-auto flex items-center gap-3 rounded-xl px-3 h-10 text-[14px] text-ink-500 hover:bg-brand-600/5 hover:text-ink-900">
             <LogOut className="size-[17px]" aria-hidden strokeWidth={1.7} /> {t('nav.signout')}
           </button>
         )}
       </aside>
 
       {open && (
-        <div className="lg:hidden fixed inset-0 z-50 bg-ink-950/40 backdrop-blur-sm" onClick={() => setOpen(false)}>
-          <aside role="dialog" aria-modal="true" aria-label={t('nav.menu')} className="absolute inset-y-0 start-0 w-[280px] bg-ink-950 p-5 flex flex-col gap-6 overflow-y-auto" onClick={(e) => e.stopPropagation()}
+        <div className="lg:hidden fixed inset-0 z-50 bg-ink-900/25 backdrop-blur-sm" onClick={() => setOpen(false)}>
+          <aside role="dialog" aria-modal="true" aria-label={t('nav.menu')} className="absolute inset-y-0 start-0 w-[280px] border-e hairline bg-white p-5 flex flex-col gap-6 overflow-y-auto shadow-lift" onClick={(e) => e.stopPropagation()}
             onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); }}>
-            <div className="flex items-center justify-between"><Logo light /><button autoFocus onClick={() => setOpen(false)} aria-label={t('c.close')} className="p-2 text-bone-200 hover:text-white"><X className="size-5" /></button></div>
+            <div className="flex items-center justify-between"><Logo /><button autoFocus onClick={() => setOpen(false)} aria-label={t('c.close')} className="p-2 text-ink-500 hover:text-ink-900"><X className="size-5" /></button></div>
             {nav}
-            {me && <button onClick={signOut} className="flex items-center gap-3 px-3 h-10 text-[14px] text-bone-300 hover:text-white"><LogOut className="size-4" /> {t('nav.signout')}</button>}
+            {me && <button onClick={signOut} className="flex items-center gap-3 px-3 h-10 text-[14px] text-ink-500 hover:text-ink-900"><LogOut className="size-4" /> {t('nav.signout')}</button>}
           </aside>
         </div>
       )}
 
       <div className="min-w-0 flex flex-col">
-        <div className="bg-ink-900 text-bone-200 text-[11.5px] text-center py-1.5 px-3 eyebrow !tracking-[0.08em]">{t('banner.synthetic')}</div>
-        <header className="sticky top-0 z-30 flex items-center gap-3 px-4 md:px-8 h-16 bg-white/90 backdrop-blur border-b hairline">
+        <div className="border-b border-brand-600/10 bg-brand-50 text-brand-700 text-[11.5px] text-center py-1.5 px-3 eyebrow !tracking-[0.08em]">{t('banner.synthetic')}</div>
+        <header className="app-topbar sticky top-0 z-30 flex items-center gap-3 px-4 md:px-8 h-16 border-b backdrop-blur">
           <button className="lg:hidden p-2 -ms-2 rounded-full hover:bg-brand-600/5" onClick={() => setOpen(true)} aria-label={t('nav.menu')}><Menu className="size-5" /></button>
           <Link href="/" className="lg:hidden"><Logo compact /></Link>
           {me && role === 'patient' && me.profiles.length > 0 && (
@@ -183,7 +205,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             {!me && <Link href="/auth" className="text-[14px] font-medium px-3">{t('l.signin')}</Link>}
           </div>
         </header>
-        <main id="main" className="flex-1 px-4 md:px-8 py-8 max-w-[1280px] w-full mx-auto">{children}</main>
+        <main id="main" className="app-main relative isolate flex-1 px-4 py-8 max-w-[1280px] w-full mx-auto md:px-8">
+          {scene && <WorkspaceBackdrop scene={scene} className="opacity-55" />}
+          <div className="relative z-10 w-full">{children}</div>
+        </main>
       </div>
     </div>
   );
@@ -226,7 +251,7 @@ function Notifications() {
           </div>
           <div className="max-h-[360px] overflow-y-auto scroll-thin">
             {loading && <Spinner />}
-            {data?.length === 0 && <p className="px-4 py-6 text-[13px] text-ink-400">{t('nav.nonotif')}</p>}
+            {data?.length === 0 && <Empty scene="notifications" className="py-6 px-4 text-[13px]">{t('nav.nonotif')}</Empty>}
             {data?.map((n) => (
               <Link key={n.id} href={n.link || '#'} onClick={() => setOpen(false)} className={cx('block px-4 py-3 border-b hairline hover:bg-bone-200/50', !n.read && 'bg-cyan-100/60')}>
                 <div className="text-[13.5px] text-ink-900">{n.title}</div>

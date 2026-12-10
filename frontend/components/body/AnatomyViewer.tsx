@@ -1,83 +1,293 @@
 'use client';
-/**
- * 3D anatomy viewer: a translucent "glass" mannequin with selectable regions and faint internal landmarks
- * (lungs, heart, stomach, spine) for orientation. Procedural geometry — orientation aid, not an anatomical atlas.
- */
-import { useMemo, useState } from 'react';
+
+import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { Canvas, type ThreeEvent } from '@react-three/fiber';
-import { Html, OrbitControls } from '@react-three/drei';
+import { OrbitControls, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { regionLabel } from '@/lib/regions';
+import { cx } from '@/components/ui';
+import { regionLabel, REGIONS } from '@/lib/regions';
 import type { Locale } from '@/lib/types';
 
-type Part = { id: string; kind: 'capsule' | 'sphere' | 'box'; args: number[]; pos: [number, number, number]; rot?: [number, number, number] };
+const ATLAS_URL = '/body-map/bodyparts3d-atlas.glb';
+const REGION_IDS = Object.keys(REGIONS);
+const LAYER_IDS = ['all', 'muscles', 'skeleton', 'organs'] as const;
+type LayerView = typeof LAYER_IDS[number];
+const COPY = {
+  en: {
+    regions: 'Select body regions',
+    layers: 'Anatomical layers',
+    layerNames: { all: 'All', muscles: 'Muscles', skeleton: 'Skeleton', organs: 'Organs' },
+    waiting: 'The model loads when this panel is near the screen.',
+    loading: 'Loading anatomical model…',
+    unavailable: 'The 3D atlas is unavailable. Select a region below; the 2D map is also available on the body-map page.',
+  },
+  fr: {
+    regions: 'Sélectionner les zones du corps',
+    layers: 'Couches anatomiques',
+    layerNames: { all: 'Tout', muscles: 'Muscles', skeleton: 'Squelette', organs: 'Organes' },
+    waiting: 'Le modèle se charge lorsque cette zone approche de l’écran.',
+    loading: 'Chargement du modèle anatomique…',
+    unavailable: "L’atlas 3D est indisponible. Sélectionnez une zone ci-dessous; la carte 2D reste accessible sur la page de carte corporelle.",
+  },
+  ar: {
+    regions: 'اختر مناطق الجسم',
+    layers: 'طبقات التشريح',
+    layerNames: { all: 'الكل', muscles: 'العضلات', skeleton: 'الهيكل', organs: 'الأعضاء' },
+    waiting: 'سيتم تحميل النموذج عند اقتراب هذه اللوحة من الشاشة.',
+    loading: 'جارٍ تحميل النموذج التشريحي…',
+    unavailable: 'المجسم ثلاثي الأبعاد غير متاح. اختر منطقة أدناه؛ وتتوفر الخريطة ثنائية الأبعاد في صفحة خريطة الجسم.',
+  },
+} satisfies Record<Locale, {
+  regions: string;
+  layers: string;
+  layerNames: Record<LayerView, string>;
+  waiting: string;
+  loading: string;
+  unavailable: string;
+}>;
 
-// metres, figure ~1.75 m, facing +Z. Patient's left = +X.
-const PARTS: Part[] = [
-  { id: 'head', kind: 'sphere', args: [0.11, 32, 24], pos: [0, 1.63, 0] },
-  { id: 'neck', kind: 'capsule', args: [0.05, 0.06, 8, 16], pos: [0, 1.49, -0.01] },
-  { id: 'throat', kind: 'sphere', args: [0.035, 16, 12], pos: [0, 1.47, 0.045] },
-  { id: 'shoulders', kind: 'capsule', args: [0.06, 0.34, 8, 16], pos: [0, 1.41, -0.01], rot: [0, 0, Math.PI / 2] },
-  { id: 'chest', kind: 'box', args: [0.34, 0.24, 0.2], pos: [0, 1.25, 0.01] },
-  { id: 'upper_abdomen', kind: 'box', args: [0.3, 0.13, 0.19], pos: [0, 1.065, 0.015] },
-  { id: 'lower_abdomen', kind: 'box', args: [0.29, 0.13, 0.19], pos: [0, 0.935, 0.015] },
-  { id: 'pelvis', kind: 'box', args: [0.33, 0.12, 0.2], pos: [0, 0.81, 0] },
-  { id: 'back', kind: 'box', args: [0.32, 0.5, 0.03], pos: [0, 1.12, -0.11] },
-  { id: 'left_arm', kind: 'capsule', args: [0.045, 0.62, 8, 16], pos: [0.23, 1.06, 0], rot: [0, 0, 0.08] },
-  { id: 'right_arm', kind: 'capsule', args: [0.045, 0.62, 8, 16], pos: [-0.23, 1.06, 0], rot: [0, 0, -0.08] },
-  { id: 'left_leg', kind: 'capsule', args: [0.07, 0.68, 8, 16], pos: [0.09, 0.4, 0] },
-  { id: 'right_leg', kind: 'capsule', args: [0.07, 0.68, 8, 16], pos: [-0.09, 0.4, 0] },
-];
-
-function Geo({ p }: { p: Part }) {
-  if (p.kind === 'sphere') return <sphereGeometry args={p.args as [number, number, number]} />;
-  if (p.kind === 'box') return <boxGeometry args={p.args as [number, number, number]} />;
-  return <capsuleGeometry args={p.args as [number, number, number, number]} />;
+function regionAtPoint(point: THREE.Vector3): string {
+  const { x, y, z } = point;
+  const side = x >= 0 ? 'left' : 'right';
+  if (y > 0.58) return 'head';
+  if (Math.abs(x) > 0.21 && y > -0.45 && y < 0.48) return `${side}_arm`;
+  if (y > 0.44) return 'neck';
+  if (y > 0.34) return z < 0 ? 'back' : 'shoulders';
+  if (y > 0.16) return z < 0 ? 'back' : 'chest';
+  if (y > -0.02) return z < 0 ? 'back' : 'upper_abdomen';
+  if (y > -0.16) return z < 0 ? 'back' : 'lower_abdomen';
+  if (y > -0.27) return z < 0 ? 'back' : 'pelvis';
+  if (Math.abs(x) > 0.07) return `${side}_leg`;
+  return z < 0 ? 'back' : 'pelvis';
 }
 
-function Region({ p, on, hover, setHover, toggle, label }: { p: Part; on: boolean; hover: boolean; setHover: (id: string | null) => void; toggle: (id: string) => void; label: string }) {
-  const color = on ? '#c46a3d' : hover ? '#9fb1c4' : '#e9e1d3';
+function AtlasModel({ value, onChange, onHover, onLoaded, layer }: {
+  value: string[];
+  onChange: (value: string[]) => void;
+  onHover: (region: string | null) => void;
+  onLoaded: () => void;
+  layer: LayerView;
+}) {
+  const { scene } = useGLTF(ATLAS_URL);
+  useEffect(() => onLoaded(), [onLoaded, scene]);
+  const model = useMemo(() => {
+    const clone = scene.clone(true);
+    const translucentMaterials = new Map<THREE.Material, THREE.Material>();
+    clone.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      object.castShadow = false;
+      object.receiveShadow = false;
+      const opacity = object.userData.system === 'skin' ? 0.06 : object.userData.system === 'muscle' ? 0.36 : null;
+      if (opacity === null) return;
+
+      const soften = (material: THREE.Material) => {
+        const existing = translucentMaterials.get(material);
+        if (existing) return existing;
+        const transparent = material.clone();
+        transparent.transparent = true;
+        transparent.opacity = opacity;
+        transparent.depthWrite = false;
+        transparent.side = THREE.DoubleSide;
+        translucentMaterials.set(material, transparent);
+        return transparent;
+      };
+      object.material = Array.isArray(object.material)
+        ? object.material.map(soften)
+        : soften(object.material);
+    });
+    return clone;
+  }, [scene]);
+  useEffect(() => {
+    const visibleSystems = {
+      all: new Set(['skin', 'muscle', 'bone', 'heart', 'lungs', 'liver', 'stomach', 'intestines']),
+      muscles: new Set(['skin', 'muscle']),
+      skeleton: new Set(['skin', 'bone']),
+      organs: new Set(['skin', 'heart', 'lungs', 'liver', 'stomach', 'intestines']),
+    } satisfies Record<LayerView, Set<string>>;
+    model.traverse((object) => {
+      if (object instanceof THREE.Mesh) object.visible = visibleSystems[layer].has(object.userData.system);
+    });
+  }, [layer, model]);
+
+  const toggleAtPoint = (event: ThreeEvent<MouseEvent>) => {
+    event.stopPropagation();
+    const id = regionAtPoint(event.point);
+    onChange(value.includes(id) ? value.filter((region) => region !== id) : [...value, id]);
+  };
+  const hoverAtPoint = (event: ThreeEvent<PointerEvent>) => onHover(regionAtPoint(event.point));
+
   return (
-    <mesh position={p.pos} rotation={p.rot} userData={{ region: p.id }}
-      onPointerOver={(e: ThreeEvent<PointerEvent>) => { e.stopPropagation(); setHover(p.id); document.body.style.cursor = 'pointer'; }}
-      onPointerOut={() => { setHover(null); document.body.style.cursor = ''; }}
-      onClick={(e: ThreeEvent<MouseEvent>) => { e.stopPropagation(); toggle(p.id); }}>
-      <Geo p={p} />
-      <meshPhysicalMaterial color={color} transparent opacity={on ? 0.85 : 0.38} roughness={0.15} metalness={0} clearcoat={1} clearcoatRoughness={0.2} depthWrite={false} side={THREE.DoubleSide} />
-      {hover && <Html center distanceFactor={2.2} position={[0, 0, 0.16]} className="pointer-events-none"><div className="rounded-full bg-ink-900 text-bone-50 text-[12px] px-2.5 py-1 whitespace-nowrap">{label}</div></Html>}
-    </mesh>
+    <primitive
+      object={model}
+      onClick={toggleAtPoint}
+      onPointerMove={hoverAtPoint}
+      onPointerOut={() => onHover(null)}
+    />
   );
 }
 
-function Internals() {
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b35a3a', transparent: true, opacity: 0.35, roughness: 0.6, depthWrite: false }), []);
-  const bone = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f6f1e8', transparent: true, opacity: 0.5, depthWrite: false }), []);
+function LayerPicker({ value, onChange, locale }: {
+  value: LayerView;
+  onChange: (value: LayerView) => void;
+  locale: Locale;
+}) {
   return (
-    <group raycast={() => null}>
-      <mesh position={[-0.07, 1.27, 0]} scale={[0.07, 0.11, 0.07]} material={mat} raycast={() => null}><sphereGeometry args={[1, 16, 12]} /></mesh>
-      <mesh position={[0.07, 1.27, 0]} scale={[0.07, 0.11, 0.07]} material={mat} raycast={() => null}><sphereGeometry args={[1, 16, 12]} /></mesh>
-      <mesh position={[0.025, 1.22, 0.04]} scale={[0.04, 0.05, 0.035]} raycast={() => null}><sphereGeometry args={[1, 16, 12]} /><meshStandardMaterial color="#8f2f22" transparent opacity={0.6} depthWrite={false} /></mesh>
-      <mesh position={[0.05, 1.06, 0.02]} scale={[0.07, 0.045, 0.05]} material={mat} raycast={() => null}><sphereGeometry args={[1, 16, 12]} /></mesh>
-      {Array.from({ length: 16 }, (_, i) => <mesh key={i} position={[0, 0.86 + i * 0.04, -0.07]} material={bone} raycast={() => null}><boxGeometry args={[0.03, 0.025, 0.03]} /></mesh>)}
-    </group>
+    <div role="group" aria-label={COPY[locale].layers} className="absolute right-3 top-3 z-10 flex gap-1 rounded-full border border-brand-600/15 bg-white/85 p-1 shadow-soft backdrop-blur-md" data-testid="anatomy-layer-list">
+      {LAYER_IDS.map((id) => (
+        <button
+          key={id}
+          type="button"
+          data-layer={id}
+          aria-pressed={value === id}
+          onClick={() => onChange(id)}
+          className={cx(
+            'rounded-full px-2 py-1 text-[10px] transition-colors',
+            value === id ? 'bg-brand-600 text-white' : 'text-ink-600 hover:bg-brand-50',
+          )}
+        >
+          {COPY[locale].layerNames[id]}
+        </button>
+      ))}
+    </div>
   );
 }
 
-export default function AnatomyViewer({ value, onChange, locale, className }: { value: string[]; onChange: (v: string[]) => void; locale: Locale; className?: string }) {
+function RegionPicker({ value, onChange, locale }: {
+  value: string[];
+  onChange: (value: string[]) => void;
+  locale: Locale;
+}) {
+  return (
+    <div className="relative z-10 rounded-xl border border-brand-600/15 bg-white/90 p-2 shadow-soft backdrop-blur-md">
+      <div role="group" aria-label={COPY[locale].regions} data-testid="anatomy-map-region-list" className="flex gap-1.5 overflow-x-auto pb-1">
+        {REGION_IDS.map((id) => {
+          const selected = value.includes(id);
+          return (
+            <button
+              key={id}
+              type="button"
+              data-region={id}
+              aria-pressed={selected}
+              onClick={() => onChange(selected ? value.filter((region) => region !== id) : [...value, id])}
+              className={cx(
+                'shrink-0 rounded-full border px-2.5 py-1 text-[11px] transition-colors',
+                selected ? 'border-brand-700 bg-brand-600 text-white' : 'border-ink-200 text-ink-600 hover:bg-brand-50',
+              )}
+            >
+              {regionLabel(id, locale)}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-1 text-[10px] leading-4 text-ink-500" dir="ltr">
+        <a
+          href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html"
+          target="_blank"
+          rel="noreferrer"
+          className="underline decoration-brand-600/30 underline-offset-2"
+        >
+          BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International
+        </a>
+      </p>
+    </div>
+  );
+}
+
+function Unavailable({ locale }: { locale: Locale }) {
+  return (
+    <div className="absolute inset-0 grid place-items-center bg-[#eaf4fa] p-4">
+      <p role="alert" className="text-center text-sm text-ink-700">{COPY[locale].unavailable}</p>
+    </div>
+  );
+}
+
+class AtlasErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error, _info: ErrorInfo) {
+    console.error('Unable to render the BodyParts3D atlas.', error);
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+export default function AnatomyViewer({ value, onChange, locale, className }: {
+  value: string[];
+  onChange: (value: string[]) => void;
+  locale: Locale;
+  className?: string;
+}) {
   const [hover, setHover] = useState<string | null>(null);
-  const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  const [visible, setVisible] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [layer, setLayer] = useState<LayerView>('all');
+  const containerRef = useRef<HTMLDivElement>(null);
+  const unavailable = <Unavailable locale={locale} />;
+  const markLoaded = useCallback(() => setLoaded(true), []);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: '160px' });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <Canvas className={className} camera={{ position: [0, 1.15, 2.6], fov: 35 }} dpr={[1, 1.75]} data-testid="anatomy-canvas">
-      <color attach="background" args={['#0b1b2b']} />
-      <hemisphereLight args={['#fff4e6', '#13283d', 1.1]} />
-      <directionalLight position={[2, 3, 3]} intensity={1.6} />
-      <directionalLight position={[-2, 1, -2]} intensity={0.8} color="#9fb1c4" />
-      <group>
-        {PARTS.map((p) => <Region key={p.id} p={p} on={value.includes(p.id)} hover={hover === p.id} setHover={setHover} toggle={toggle} label={regionLabel(p.id, locale)} />)}
-        <Internals />
-      </group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}><circleGeometry args={[0.6, 48]} /><meshBasicMaterial color="#13283d" /></mesh>
-      <OrbitControls target={[0, 1.0, 0]} enablePan={false} minDistance={1.4} maxDistance={4} minPolarAngle={0.5} maxPolarAngle={1.9} />
-    </Canvas>
+    <div ref={containerRef} className={cx('relative isolate h-full min-h-[280px] w-full overflow-hidden rounded-2xl bg-[#eaf4fa]', className)} data-testid="anatomy-map" data-atlas-loaded={loaded} data-atlas-layer={layer}>
+      <AtlasErrorBoundary fallback={unavailable}>
+        <Canvas
+          className="!absolute !inset-0 !h-full !w-full"
+          camera={{ position: [0, 0.12, 3.8], fov: 32, near: 0.1, far: 10 }}
+          dpr={[1, 1.5]}
+          data-testid="anatomy-canvas"
+          fallback={unavailable}
+        >
+          <color attach="background" args={['#eaf4fa']} />
+          <hemisphereLight args={['#f5fbff', '#a9c7d8', 1.2]} />
+          <ambientLight intensity={0.6} />
+          <directionalLight position={[2.5, 3, 3]} intensity={1.7} />
+          <directionalLight position={[-2, 0.5, -2]} intensity={0.9} color="#8cecff" />
+          {visible
+            ? <Suspense fallback={null}>
+              <AtlasModel value={value} onChange={onChange} onHover={setHover} onLoaded={markLoaded} layer={layer} />
+            </Suspense>
+            : null}
+          <OrbitControls
+            target={[0, 0, 0]}
+            enablePan={false}
+            minDistance={1.8}
+            maxDistance={5}
+            minPolarAngle={0.12}
+            maxPolarAngle={Math.PI - 0.12}
+          />
+        </Canvas>
+      </AtlasErrorBoundary>
+      <div className="pointer-events-none absolute left-3 top-3 z-10 flex justify-center" aria-live="polite">
+        {(hover || !visible || !loaded) && <span role="status" className="rounded-full border border-brand-600/15 bg-white/85 px-3 py-1 text-xs text-ink-700 shadow-soft backdrop-blur">
+          {hover ? regionLabel(hover, locale) : visible ? COPY[locale].loading : COPY[locale].waiting}
+        </span>}
+      </div>
+      <LayerPicker value={layer} onChange={setLayer} locale={locale} />
+      <div className="absolute inset-x-3 bottom-3">
+        <RegionPicker value={value} onChange={onChange} locale={locale} />
+      </div>
+    </div>
   );
 }

@@ -17,7 +17,7 @@ const AnatomyViewer = dynamic(() => import('@/components/body/AnatomyViewer'), {
 const COPY = {
   lead: ['Select where you feel symptoms. Rotate the 3D figure to reach the back. Your selection starts a consultation focused on these areas.', 'Sélectionnez où vous ressentez les symptômes. Faites pivoter la figure 3D pour atteindre le dos. Votre sélection lance une consultation ciblée.', 'حدد مكان الأعراض. أدر المجسم ثلاثي الأبعاد للوصول إلى الظهر. يبدأ اختيارك استشارة تركز على هذه المناطق.'],
   go: ['Discuss these areas with the assistant', "En parler avec l'assistante", 'ناقش هذه المناطق مع المساعد'],
-  note: ['Orientation aid — schematic, not an anatomical atlas.', "Aide à l'orientation — schéma, pas un atlas anatomique.", 'أداة توجيه — مخطط وليس أطلساً تشريحياً.'],
+  note: ['Educational orientation aid; not validated for diagnosis or treatment.', "Aide visuelle éducative; non validée pour le diagnostic ou le traitement.", 'وسيلة توجيه تعليمية؛ غير معتمدة للتشخيص أو العلاج.'],
 };
 
 export default function BodyMapPage() {

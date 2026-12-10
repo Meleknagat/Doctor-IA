@@ -8,20 +8,20 @@
 | Priority | Gap | User impact | Design/engineering response |
 |---|---|---|---|
 | P0 | Clinician role is not credential-verified and no organization tenancy exists | A role label alone is insufficient to establish a professional relationship | Add verified practitioner and organization records, verification status/history, and backend-enforced organization membership |
-| P0 | Access is report-share-centric, not a patient-authorized care relationship | Clinicians cannot safely work from a longitudinal, consented patient record | Add scoped, revocable relationship grants and test ownership, role, organization, consent and revocation at API level |
-| P0 | No pharmacist/pharmacy domain | Patient requests, prescriptions and dispensing have no safe operational workflow | Define pharmacy verification, prescription review and manual status transitions before any inventory claims |
+| P0 | Care relationships expose only a minimal profile summary; reports still require explicit shares | Clinicians do not have a general longitudinal patient record | Preserve scoped grants and report-share separation; expand only after clinical governance and tests for ownership, role, consent and revocation |
+| P0 | Pharmacy identity is not externally verified; prescription lifecycle is a prototype | Users could mistake internal membership, recorded stock, or a status change for licensed fulfillment | Keep explicit patient authorization, pharmacy membership scoping and stock checks; require external verification and regulated workflow before real deployment |
 | P0 | Safety rules are an unvalidated draft | Users may over-trust the triage UI | Keep human-review disclaimers, provenance and deterministic emergency logic; require clinical governance before real-patient use |
 | P1 | Doctor-facing review is narrower than a clinical workspace | Reviewers have no authorized longitudinal context or task management | Build a dedicated clinician information architecture around shared records, review queues, notes and follow-up tasks |
 | P1 | Personal appointment planner is not a booking system | No provider availability, confirmations, or external scheduling | Label the current planner accurately; only add booking when there is an actual provider/availability source |
 | P1 | Notifications are in-app only | Users may incorrectly expect urgent or time-sensitive delivery | Keep urgency boundaries visible; add delivery channels only with opt-in, delivery/audit semantics and operational monitoring |
-| P2 | No external FHIR/SMART integration | Data cannot be exchanged with compatible EHRs | Add a versioned mapping/export adapter and conformance tests before claiming compatibility |
+| P2 | FHIR conformance and SMART integration are absent | The experimental R4 portability export is not validated for a partner EHR | Select an implementation guide, add conformance checks, then design SMART authorization with a partner |
 | P2 | No OCR or broad medication knowledge source | Scans and medication safety checks remain limited | Add local OCR with traceability; evaluate drug-data licensing and clinical governance before interaction alerts |
 
 ## Visual and interaction gaps
 
 | Priority | Gap | Target direction |
 |---|---|---|
-| P1 | Current warm editorial palette does not match the requested premium blue identity | Establish accessible navy/blue/cyan tokens, restrained light surfaces, meaningful status colors, and contrast checks |
+| P1 | Patient and professional surfaces still need a full page-by-page visual hierarchy and contrast audit | Complete accessible navy/blue/cyan layouts, bright surfaces, meaningful status colors, and responsive role-specific priorities |
 | P1 | Patient hub and professional tools share product branding but need more distinct information architecture | Create separate patient, clinician, pharmacy and admin shells; reuse components, not identical dashboards |
 | P1 | Critical clinical states rely on the current consultation layout | Keep emergency, urgent, processing, consent and validation states explicit and readable; do not encode status with color alone |
 | P1 | Mobile layouts are mostly patient-oriented | Design role-specific mobile tasks rather than shrinking desktop tables |
@@ -30,9 +30,9 @@
 
 ## 3D, medical content and asset gaps
 
-- Current Rocketbox assets are documented as MIT-licensed, but their realism does not meet the requested target. Replacement assets require direct license, attribution, redistribution and commercial-use checks before integration.
-- BodyParts3D/Anatomography and Z-Anatomy are research candidates, not approved assets. BodyParts3D's published terms use CC BY-SA 2.1 Japan and require attribution; its own notice warns that missing concepts and anatomical errors may remain. The Z-Anatomy repository identifies model data under CC BY-SA 4.0. Inspect source data, attribution, derived meshes and share-alike obligations; do not assume one license covers every bundled asset.
-- A comprehensive organ system viewer requires clinical labels, anatomical review, interaction design, GPU/transfer budgets, and a keyboard/2D fallback. It should not be represented as diagnostic imaging.
+- The MIT Rocketbox personas remain clothed avatars, not anatomical models. A BodyParts3D 4.0 atlas derivative is now integrated with visible CC BY 4.0 attribution, a source manifest, and an accessible region picker; the 2D map remains available for low-bandwidth and non-WebGL use.
+- The selected 600 BodyParts3D meshes provide skin, muscles, bones and major organs, but the source database warns that anatomical data may be incomplete or contain errors. The model has not undergone clinical review and must not be represented as diagnostic imaging. The archive license is CC BY 4.0; the separate legacy BodyParts3D/Anatomography site lists CC BY-SA 2.1 Japan. Z-Anatomy is not bundled.
+- Clinical labeling and review, device-specific performance validation, and additional keyboard/2D usability testing remain necessary before making clinical-accuracy claims.
 - No generated or decorative anatomy should be passed off as medically accurate.
 
 The research sources and unresolved legal questions are recorded in [CURRENT_SYSTEM_AUDIT.md](CURRENT_SYSTEM_AUDIT.md). The INPDP website was unavailable in the research pass, so this audit makes no claim about current Tunisian authorization requirements.

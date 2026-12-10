@@ -14,8 +14,8 @@ export type ClinicPhase = 'reception' | 'transition' | 'consultation';
 export type RenderQuality = 'high' | 'low';
 
 const C = {
-  plaster: '#cbdced', plasterDark: '#a9c2d9', navy: '#102a43', navy2: '#1b4567', clay: '#39a9c1', oak: '#52728f', oakDark: '#355570',
-  floor: '#7898b5', linen: '#f2f8fd', steel: '#7895ae', leaf: '#328b91', leafDark: '#246a78',
+  plaster: '#e8f4fa', plasterDark: '#d4e7f2', navy: '#1b5878', navy2: '#286b89', clay: '#51d5ee', oak: '#6b8fa6', oakDark: '#315b77',
+  floor: '#e3f0f7', linen: '#f6fbff', steel: '#68869d', leaf: '#31a8a2', leafDark: '#21807f',
 };
 
 const SHOTS = {
@@ -154,7 +154,7 @@ function Architecture({ quality }: { quality: RenderQuality }) {
       {/* consultation room */}
       <group position={[7, 0, 0]}>
         {/* window: bright panel that also lights the room */}
-        <mesh position={[3.0, 1.7, -3.13]}><planeGeometry args={[2.2, 1.9]} /><meshBasicMaterial color="#d9efff" toneMapped={false} /></mesh>
+        <mesh position={[3.0, 1.7, -3.13]}><planeGeometry args={[2.2, 1.9]} /><meshBasicMaterial color="#d6f1fb" toneMapped={false} /></mesh>
         <mesh position={[3.0, 1.7, -3.12]}><planeGeometry args={[0.04, 1.9]} /><meshStandardMaterial color={C.oakDark} /></mesh>
         <WallDisplay position={[-1.9, 1.75, -3.1]} />
         {/* desk at the side */}
@@ -173,18 +173,16 @@ function Architecture({ quality }: { quality: RenderQuality }) {
 function Lights({ quality }: { quality: RenderQuality }) {
   return (
     <>
-      <hemisphereLight args={['#eaf5ff', '#314c68', 0.55]} />
-      {/* cool key light from the window side */}
-      <directionalLight position={[10, 4.5, 3]} intensity={2.1} color="#d9edff" castShadow={quality === 'high'}
+      <hemisphereLight args={['#eaf7ff', '#a9c7d8', 0.7]} />
+      <directionalLight position={[10, 4.5, 3]} intensity={2} color="#f1fbff" castShadow={quality === 'high'}
         shadow-mapSize={[1024, 1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={4} shadow-camera-bottom={-2} shadow-bias={-0.0004} shadow-normalBias={0.02} />
-      <directionalLight position={[-3, 3, 4]} intensity={0.7} color="#cce9f5" />
-      {/* rim lights behind the doctor positions (cool) */}
-      <spotLight position={[0, 3, -3]} angle={0.6} penumbra={1} intensity={6} color="#cfe0ff" distance={6} />
-      <spotLight position={[7, 3, -3]} angle={0.6} penumbra={1} intensity={6} color="#cfe0ff" distance={6} />
+      <directionalLight position={[-3, 3, 4]} intensity={0.8} color="#c1eaff" />
+      <spotLight position={[0, 3, -3]} angle={0.6} penumbra={1} intensity={5} color="#8cecff" distance={6} />
+      <spotLight position={[7, 3, -3]} angle={0.6} penumbra={1} intensity={5} color="#8cecff" distance={6} />
       {quality === 'high' && (
         <Environment resolution={128} frames={1}>
-          <Lightformer form="rect" intensity={2.4} color="#e2f2ff" position={[5, 2, 2]} scale={[4, 3, 1]} />
-          <Lightformer form="rect" intensity={0.8} color="#c9e8f4" position={[-5, 2, 2]} scale={[4, 3, 1]} />
+          <Lightformer form="rect" intensity={2.1} color="#eaf7ff" position={[5, 2, 2]} scale={[4, 3, 1]} />
+          <Lightformer form="rect" intensity={0.8} color="#9eeaff" position={[-5, 2, 2]} scale={[4, 3, 1]} />
           <Lightformer form="ring" intensity={1.2} color="#ffffff" position={[0, 5, 0]} scale={2} />
         </Environment>
       )}
@@ -215,8 +213,8 @@ export default function ClinicScene({ avatar, phase, quality, reducedMotion, onA
       camera={{ fov: 32, near: 0.05, far: 60, position: SHOTS.reception.pos.toArray() }}
       data-testid="clinic-canvas"
     >
-      <color attach="background" args={['#e6eef6']} />
-      <fog attach="fog" args={['#e6eef6', 9, 22]} />
+      <color attach="background" args={['#eaf4fa']} />
+      <fog attach="fog" args={['#eaf4fa', 9, 22]} />
       <Lights quality={quality} />
       <Architecture quality={quality} />
       <Suspense fallback={null}>

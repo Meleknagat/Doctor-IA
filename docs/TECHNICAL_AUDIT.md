@@ -1,6 +1,6 @@
 # MEDVERSE technical audit
 
-**Snapshot:** 2026-12-08  
+**Snapshot:** 2026-12-09
 **Branch:** `feat/medverse-2027-foundation`  
 **Scope:** Code-grounded architecture and feature audit for the MEDVERSE 2027 brief. This is not a penetration test, clinical validation, regulatory assessment, or production-readiness approval.
 
@@ -8,7 +8,7 @@
 
 MEDVERSE is an existing synthetic-data healthcare prototype with a Next.js/TypeScript frontend and a FastAPI modular-monolith backend. It already has patient, clinician-applicant, and pharmacy-applicant registration; patient consent; a multilingual structured symptom interview; deterministic emergency rules; patient-owned records; report sharing/review; voice turns; RAG; and a 3D avatar scene. These features should be extended rather than replaced.
 
-The supplied brief asks for a much wider platform than the current implementation provides. In particular, pharmacy is currently only an organization-request/status view; there is no inventory, prescription verification, or dispensing. Clinician applicants can self-register, but internal review is not external credential verification; the role has a limited report-review and consented-summary surface, not a full clinical workspace. MedGemma is not integrated: existing providers are deterministic `none`, Ollama, OpenAI-compatible (including Groq when configured), and Gemini. There is no specialized-agent orchestration, medical-image inference, or AI evaluation pipeline.
+The supplied brief asks for a much wider platform than the current implementation provides. Pharmacy now has a manually entered, organization-scoped inventory ledger gated by internal organization approval; it has no external stock synchronization, prescription verification, or dispensing. Clinician applicants can self-register, but internal review is not external credential verification; the role has a limited report-review and consented-summary surface, not a full clinical workspace. An optional text-only MedGemma adapter now targets a configured OpenAI-compatible runtime, but no model/runtime is installed or configured and no inference has been tested. There is no specialized-agent orchestration, medical-image inference, or AI evaluation pipeline.
 
 The brief's external reference image was not present in the supplied attachment. The design requirements can be implemented from its written direction (navy, blue/cyan, glass surfaces), but pixel-level comparison and image-derived design decisions remain blocked until that image is supplied. Continue to treat all patient data as synthetic. Do not equate internal admin review with external professional/entity verification.
 
@@ -20,7 +20,7 @@ The brief's external reference image was not present in the supplied attachment.
 | Backend | FastAPI modular monolith, SQLAlchemy, Pydantic settings, Alembic migrations; local SQLite and configured PostgreSQL path | `backend/app/main.py`, `backend/app/config.py`, `backend/migrations/` |
 | Accounts | `patient`, `clinician`, `pharmacy`, `admin`; public patient, clinician-applicant, and pharmacy-applicant registration; clinician starts pending internal review; pharmacy registration creates a pending organization membership; login uses a session cookie; no documented email verification/password recovery/MFA | `backend/app/models.py` (`User`), `backend/app/routers/auth.py`, `frontend/app/auth/page.tsx` |
 | Authorization | Backend role and clinician-approval dependencies, owner-scoped records, report share grants, explicit patient-granted summary relationship, clinician internal-review status | `backend/app/security.py`, `backend/app/routers/`, `backend/tests/` |
-| Organization/pharmacy | Clinic or pharmacy organization request and internal admin review; pharmacy applicants can self-register; membership does not authorize patient-data access; pharmacy page shows request status only | `backend/app/routers/organizations.py`, `frontend/app/(app)/pharmacy-portal/page.tsx` |
+| Organization/pharmacy | Clinic or pharmacy organization request and internal admin review; pharmacy-role members of an approved organization have manually entered inventory operations; membership does not authorize patient-data access | `backend/app/routers/organizations.py`, `backend/app/routers/pharmacy.py`, `frontend/app/(app)/pharmacy-portal/page.tsx` |
 | AI | Existing `none`, Ollama, OpenAI-compatible, and Gemini adapters; external-provider PHI guard; Groq can use the OpenAI-compatible adapter | `backend/app/llm/providers.py`, `backend/app/config.py` |
 | Safety | Deterministic multilingual red-flag engine independent of the LLM; clinical protocol is an unvalidated draft | `backend/app/safety/`, `docs/CLINICAL_SAFETY.md` |
 | Voice | Browser capture/VAD, utterance HTTP transcription through configured local Whisper or optional browser STT, and speech synthesis fallback; turn-based rather than full-duplex | `backend/app/voice/`, `frontend/lib/voice/` |
@@ -40,11 +40,11 @@ The brief's external reference image was not present in the supplied attachment.
 ### Missing or partial against the brief
 
 - **Global design:** tokens have a blue/cyan direction, but the live interface remains predominantly light; role-specific premium layouts and full-application visual QA are incomplete. No reference image was attached.
-- **Registration and roles:** patients, clinician applicants, and pharmacy applicants can self-register. Clinician applicants remain locked from clinical APIs until internal admin approval. No professional credential collection or external verification exists, and pharmacy staff profiles are not implemented. Pharmacy organizations remain pending internal review and have no operational functions.
-- **Clinician workspace:** no full authorized patient directory, longitudinal patient workspace, clinician-authored notes, appointments, or professional profile. Internal review is not external credential verification.
-- **Pharmacy workspace:** no pharmacist identity, verified pharmacy staff, catalog, stock movement, expiry controls, prescriptions, or fulfillment. No pharmacy route may access patient data today.
+- **Registration and roles:** patients, clinician applicants, and pharmacy applicants can self-register. Clinician applicants remain locked from clinical APIs until internal admin approval. No professional credential collection or external verification exists, and pharmacy staff profiles are not implemented. Admins can request information from organization applicants, who can submit a text response through the portal; this is an internal exchange and not an external verification process.
+- **Clinician workspace:** there is no longitudinal patient workspace, clinician-authored notes, booking/availability integration, or professional profile. The portal exposes only consented summary grants, explicitly handed-off appointment metadata, and separately shared reports. Internal review is not external credential verification.
+- **Pharmacy workspace:** organization-scoped manual inventory and stock movement/expiry fields exist, but there is no pharmacist/staff verification, live supplier feed, prescription workflow, or fulfillment. Pharmacy routes cannot access patient data.
 - **Administration:** existing user/audit/organization and internal-review views are partial and do not implement a complete verification/document-review/security-operations console.
-- **MedGemma and agents:** neither MedGemma inference nor specialized agents are present. Existing provider adapters must not be relabeled as MedGemma.
+- **MedGemma and agents:** an optional text-only adapter is implemented for a configured OpenAI-compatible MedGemma runtime; no runtime, model weights, or live inference are present. Specialized agents are not implemented. Existing providers must not be represented as MedGemma unless that actual model is selected and verified.
 - **3D anatomy and images:** current body interaction is limited; there is no verified comprehensive organ library or medical-image analysis workflow.
 - **Account operations:** password recovery, email verification, and MFA are not documented as implemented.
 - **Validation and deployment:** backend has a passing unit/API suite and frontend typecheck; focused browser coverage exists. Full PostgreSQL/Docker, physical microphone, production multi-role workflows, and regulatory readiness are unverified.
@@ -53,7 +53,7 @@ The brief's external reference image was not present in the supplied attachment.
 
 1. Keep the synthetic-data-only banner and current deterministic emergency path. Model output must never replace it or claim a diagnosis.
 2. Do not grant patient access based solely on a frontend role or an internally approved organization/clinician record.
-3. Before adding pharmacy data, define tenant ownership and narrowly scoped prescription/order access; do not expose unrelated records.
+3. Keep inventory tenant-owned and explicitly entered. Before adding prescription/order access, define external pharmacist authorization and narrowly scoped patient consent; do not expose unrelated records.
 4. Professional credentials and organization identity require an external verification process before presenting accounts as verified.
 5. Keep AI outputs as attributable drafts with model/provider provenance, uncertainty, source context, and human review status. Do not auto-sign reports or prescribe/dispense.
 6. Do not upload clinical data to external models unless consent, lawful basis, contractual safeguards and configuration permit it. Do not expose credentials in the client or commit environment secrets.
@@ -70,25 +70,26 @@ Sources: [MedGemma overview](https://developers.google.com/health-ai-developer-f
 
 ## Baseline verification
 
-- Backend: `backend\.venv\Scripts\python.exe -m pytest -q` — **93 passed** on this audit branch.
+- Backend: `backend\.venv\Scripts\python.exe -m pytest -q` — **100 passed** on the current checkout.
 - Frontend: `npm run typecheck` — **passed**.
-- Focused browser routes/organizations/messaging against corrected standalone production build — **10 passed** (earlier run); role routes and both patient/pharmacy/clinician registration coverage — **9 passed** on this update.
+- Pharmacy inventory workflow: API and migration tests pass; the focused pharmacy registration/inventory Playwright selection passes **2/2**.
+- Current development browser checks: `routes.spec.ts` — **12 passed**, `organizations.spec.ts` — **2 passed**, and accessibility/mobile selections — **9 passed**. The encrypted organization request/response flow also passes **2/2** on the standalone production build with CSP; the full production browser suite was not rerun.
 - The full production browser suite was not rerun for the newest role/workspace requirements. Docker/PostgreSQL and clinical validation remain unverified.
 
 ## Recommended implementation order
 
 1. Finish evidence-based audit and official research; maintain a single roadmap and mark unknowns clearly.
-2. Define role/organization identity, verification evidence and tenant/access policies before adding role-specific data operations.
+2. Continue external role/organization verification and tenant/access policies before adding additional role-specific data operations.
 3. Evolve reusable design tokens and navigation while preserving patient safety, RTL, contrast, keyboard use and reduced motion.
 4. Extend patient and clinician workflows around existing consent/share grants; avoid broad record access.
-5. Introduce pharmacy inventory and prescription states only after pharmacy authorization and legal workflow review.
+5. Extend manual pharmacy inventory only with tested tenant controls; introduce prescription states only after pharmacy authorization and legal workflow review.
 6. Verify MedGemma model cards, hosting, modalities, license and resource requirements before implementing an inference adapter; keep inference behind the backend and existing privacy guard.
 7. Expand 3D only with verified assets and performance/accessibility fallbacks.
 8. Add negative authorization tests and focused browser workflows with every backend capability; then verify PostgreSQL/deployment and perform dedicated security and clinical review.
 
 ## Implementation started on this branch
 
-The first role-foundation slice adds pharmacy self-registration, creates its organization request and membership atomically with the account, routes pharmacy users to a role-gated status workspace, and rejects pharmacy-role access to patient profiles and profile-owned records. The status is still internal review only; it is not legal/entity or pharmacist-license verification. Inventory, prescriptions, staff, and patient data remain unavailable.
+The first role-foundation slice adds pharmacy self-registration, creates its organization request and membership atomically with the account, and rejects pharmacy-role access to patient profiles and profile-owned records. A later slice adds a manual stock ledger gated by pharmacy role, membership, and internal organization approval, with auditable quantity movements. Internal review is not legal/entity or pharmacist-license verification; prescriptions, dispensing, and patient data remain unavailable.
 
 The clinician-registration slice creates a pending internal-review record at account creation, shows the applicant a limited status workspace, and denies pending or suspended accounts clinical review APIs. Report sharing and clinician discovery require internal approval, and suspension removes report access. This remains administrative review only; it does not collect or verify professional credentials.
 

@@ -36,7 +36,12 @@ def status(db: Session = Depends(get_db)):
     llm = get_llm()
     return {
         "data_mode": settings.data_mode,
-        "llm": {"provider": llm.name, "model": settings.llm_model if llm.name != "none" else None, "available": llm.available(), "external": llm.external},
+        "llm": {
+            "provider": llm.name,
+            "model": getattr(llm, "model", settings.llm_model) if llm.name != "none" else None,
+            "available": llm.available(),
+            "external": llm.external,
+        },
         "stt": {"provider": get_stt().name, "available": get_stt().available()},
         "tts": {"provider": get_tts().name, "available": get_tts().available()},
         "embeddings": get_embedder().name,
@@ -144,7 +149,7 @@ def admin_users(user: User = Depends(require_role("admin")), db: Session = Depen
 
 
 class RoleIn(BaseModel):
-    role: Literal["patient", "clinician", "admin"] | None = None
+    role: Literal["patient", "pharmacy", "clinician", "admin"] | None = None
     disabled: bool | None = None
 
 

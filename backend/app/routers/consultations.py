@@ -31,6 +31,8 @@ class StartIn(BaseModel):
     persona_id: Literal["nour", "adam", "lina"] = "nour"
     language: Literal["fr", "en", "ar", "tn", "auto"] = "auto"
     mode: Literal["text", "voice"] = "text"
+    question_limit: Literal[10, 16] = 16
+    guided_report: bool = False
 
 
 class TurnIn(BaseModel):
@@ -93,6 +95,7 @@ def start(body: StartIn, user: User = Depends(get_current_user), db: Session = D
     frame = interview.new_frame(
         lang, body.persona_id, patient={"age": age_of(profile), "sex": profile.sex},
         profile_prefill={"history": profile.conditions or [], "allergies": profile.allergies or []},
+        question_limit=body.question_limit, guided_report=body.guided_report,
     )
     c = Consultation(profile_id=profile.id, persona_id=body.persona_id, language=lang, mode=body.mode, frame=frame)
     db.add(c)
@@ -121,11 +124,10 @@ def turn(cid: str, body: TurnIn, user: User = Depends(get_current_user), db: Ses
     if body.regions and not patient_text:
         patient_text = "[body map] " + ", ".join(body.regions)
     _add_msg(db, c, "patient", patient_text, body.input_mode, meta={"regions": body.regions} if body.regions else None)
-    transcript = "\n".join(m.content for m in c.messages if m.role == "patient")
     frame = copy.deepcopy(c.frame or {})
     result = interview.process_turn(
         frame, body.text, input_mode=body.input_mode, regions=body.regions,
-        region_code=user.region or "TN", llm=safe_llm(), transcript=transcript,
+        region_code=user.region or "TN",
     )
     c.frame = result.frame
     flag_modified(c, "frame")
@@ -175,7 +177,11 @@ def _finish(db: Session, c: Consultation, profile: Profile, user: User) -> dict:
     query = " ".join(filter(None, [lbl(CONCEPTS, cc["concept"], "en") if cc.get("concept") else None,
                                    *[lbl(CONCEPTS, k, "en") for k, f in frame["findings"].items() if f.get("present")][:4]]))
     knowledge = search(db, query, k=3) if query else []
-    assessment = build_assessment(frame, region_code=user.region or "TN", knowledge=knowledge, llm=safe_llm())
+    llm = None if frame.get("guided_report") else safe_llm()
+    assessment = build_assessment(
+        frame, region_code=user.region or "TN", knowledge=knowledge,
+        llm=llm,
+    )
     frame = copy.deepcopy(frame)
     frame["assessment"] = assessment
     c.frame = frame

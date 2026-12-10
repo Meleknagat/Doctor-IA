@@ -78,7 +78,7 @@ function DocList() {
       <div className="grid lg:grid-cols-[1.25fr_1fr] gap-6 items-start">
         <Card>
           <CardHeader title={t('doc.trends')} eyebrow={t('doc.verify')} />
-          {labs.loading ? <Spinner /> : !labs.data?.length ? <Empty icon={<FlaskConical className="size-6" />}>{t('c.none')}</Empty> : (
+          {labs.loading ? <Spinner /> : !labs.data?.length ? <Empty scene="labs">{t('c.none')}</Empty> : (
             <table className="w-full text-[14px]" data-testid="lab-table">
               <tbody>
                 {labs.data.map((s) => {
@@ -99,7 +99,7 @@ function DocList() {
         </Card>
         <Card>
           <CardHeader title={t('nav.documents')} />
-          {docs.loading ? <Spinner /> : !docs.data?.length ? <Empty>{t('c.none')}</Empty> : (
+          {docs.loading ? <Spinner /> : !docs.data?.length ? <Empty scene="documents">{t('c.none')}</Empty> : (
             <ul className="divide-y divide-ink-900/8" data-testid="doc-list">
               {docs.data.map((d) => (
                 <li key={d.id}>
@@ -138,7 +138,7 @@ function DocDetail({ id }: { id: string }) {
       {doc.status === 'ocr_required' && <p className="mb-6 rounded-xl bg-soon-bg text-soon px-4 py-3 text-[14px]">{t('doc.ocr')}</p>}
       <Card>
         <CardHeader title={t('doc.extracted')} eyebrow={t('doc.verify')} />
-        {!doc.labs?.length ? <Empty>{t('c.none')}</Empty> : (
+        {!doc.labs?.length ? <Empty scene="labs">{t('c.none')}</Empty> : (
           <div className="overflow-x-auto">
             <table className="w-full text-[13.5px]">
               <thead><tr className="text-start text-ink-400 text-[12px]"><th className="ps-5 py-2 text-start font-normal">{t('doc.analyte')}</th><th className="text-end font-normal">{t('doc.value')}</th><th className="text-start ps-4 font-normal">{t('doc.range')}</th><th className="text-start font-normal">{t('doc.flag')}</th><th className="text-start pe-5 font-normal">{t('doc.source')}</th></tr></thead>

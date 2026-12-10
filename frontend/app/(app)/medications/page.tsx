@@ -47,7 +47,7 @@ export default function MedicationsPage() {
         <Card><CardHeader title={t('d.meds_today')} />{meds.loading ? <Spinner /> : <MedsToday meds={meds.data ?? []} onChange={meds.reload} />}</Card>
         <Card>
           <CardHeader title={t('med.title')} />
-          {meds.error ? <div className="p-5"><ErrorBox error={meds.error} /></div> : meds.loading ? <Spinner /> : !meds.data?.length ? <Empty icon={<Pill className="size-6" />}>{t('c.none')}</Empty> : (
+          {meds.error ? <div className="p-5"><ErrorBox error={meds.error} /></div> : meds.loading ? <Spinner /> : !meds.data?.length ? <Empty scene="prescriptions">{t('c.none')}</Empty> : (
             <ul className="divide-y divide-ink-900/8" data-testid="med-list">
               {meds.data.map((m) => {
                 const week = m.logs.length;
@@ -59,6 +59,9 @@ export default function MedicationsPage() {
                         <div className="text-[15px] text-ink-900 font-medium">{m.name} {m.strength && <span className="font-normal text-ink-500">· {m.strength}</span>}</div>
                         {m.instructions && <div className="text-[13px] text-ink-600">{m.instructions}</div>}
                         <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                          <Badge tone={m.source === 'dispensed' ? 'ok' : 'neutral'}>
+                            {m.source === 'dispensed' ? t('med.source_dispensed') : t('med.source_record')}
+                          </Badge>
                           {m.reminder_times.map((x) => <Badge key={x} className="font-mono">{x}</Badge>)}
                           {week > 0 && <Badge tone="ok">{taken}/{week} · 7d</Badge>}
                           {!m.active && <Badge>{m.stopped_on}</Badge>}

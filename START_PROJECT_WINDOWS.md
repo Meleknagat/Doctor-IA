@@ -51,10 +51,21 @@ Use the app's account registration or these local synthetic demo accounts:
 | Role | Email | Password |
 |---|---|---|
 | Patient | `amel.demo@medverse.local` | `Demo-Patient-2026` |
+| Patient | `nadia.demo@medverse.local` | `Demo-Nadia-2026` |
+| Patient | `karim.demo@medverse.local` | `Demo-Karim-2026` |
 | Clinician | `dr.sana.demo@medverse.local` | `Demo-Clinician-2026` |
+| Clinician | `dr.leila.demo@medverse.local` | `Demo-Leila-2026` |
+| Pharmacy | `pharmacie.demo@medverse.local` | `Demo-Pharmacy-2026` |
+
+### GastroAI guided report
+
+The free GastroAI chat uses the configured Ollama model. From GastroAI, choose **Start guided interview** to answer about 10 adaptive questions; safety checks can add questions, and MEDVERSE creates the structured report when the interview ends. The report includes recorded symptoms and rule-based triage. Disease hypotheses are omitted because the configured general-purpose Qwen model is not clinically validated for that task.
+
+`OLLAMA_EXTERNAL_ENDPOINT` defaults to `true` because a loopback URL can be an SSH tunnel to a remote model. Set it to `false` only when Ollama runs locally. In `DATA_MODE=real`, external Ollama requests are blocked unless `EXTERNAL_LLM_PHI_ALLOWED=true` is explicitly configured.
 | Admin | `admin.demo@medverse.local` | `Demo-Admin-2026` |
 
 These accounts and their data are for local demonstration only, not real users.
+The seed creates several fictional patient profiles, shared and unshared reports, an approved report with review history, consented clinician relationships, secure and GastroAI exchanges, lab PDFs, appointments, medications, pharmacy stock, and prescription states. The pharmacy demo includes orders for Amel, Nadia, and Karim from Dr Sana and Dr Leila, with inventory to exercise acceptance and dispensing. Run `python -m app.seed` again to add missing fixtures without resetting the database. Do **not** use `--reset` if you want to keep existing local data.
 
 ## Optional: use Groq for AI
 

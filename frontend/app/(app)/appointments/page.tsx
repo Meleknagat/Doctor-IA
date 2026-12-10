@@ -83,7 +83,7 @@ export default function AppointmentsPage() {
   return (
     <div className="max-w-4xl">
       <PageHeader eyebrow={profile?.display_name} title={t('ap.title')} actions={<Button icon={<Plus className="size-4" />} onClick={() => setOpen(true)} data-testid="appt-add">{t('ap.add')}</Button>} />
-      {appts.error ? <ErrorBox error={appts.error} /> : appts.loading ? <Spinner /> : !appts.data?.length ? <Card><Empty icon={<CalendarClock className="size-6" />}>{t('c.none')}</Empty></Card> : (
+      {appts.error ? <ErrorBox error={appts.error} /> : appts.loading ? <Spinner /> : !appts.data?.length ? <Card><Empty scene="appointments">{t('c.none')}</Empty></Card> : (
         <div className="flex flex-col gap-4" data-testid="appt-list">
           {upcoming.map(card)}
           {past.length > 0 && <h2 className="eyebrow text-ink-400 mt-6">History</h2>}

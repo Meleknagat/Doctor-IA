@@ -7,6 +7,7 @@ import { useT } from '@/lib/i18n';
 import { useSession } from '@/lib/store';
 import { refreshMe } from '@/components/shell/Providers';
 import { Logo } from '@/components/shell/Logo';
+import { WorkspaceBackdrop } from '@/components/shell/WorkspaceBackdrop';
 import { Button, Checkbox, Spinner, cx } from '@/components/ui';
 
 function Onboarding() {
@@ -47,9 +48,10 @@ function Onboarding() {
   ];
 
   return (
-    <div className="min-h-dvh flex flex-col">
-      <header className="px-6 md:px-10 h-20 flex items-center"><Logo /></header>
-      <main className="flex-1 grid place-items-center px-6 pb-16">
+    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden">
+      <WorkspaceBackdrop scene="patient" className="opacity-60" />
+      <header className="relative z-10 flex h-20 items-center px-6 md:px-10"><Logo /></header>
+      <main className="relative z-10 grid flex-1 place-items-center px-6 pb-16">
         <div className="w-full max-w-xl animate-rise">
           <div className="eyebrow text-clay-600 mb-3">{me.user.display_name}</div>
           <h1 className="font-display text-[2.6rem] leading-tight text-ink-900 mb-8">{t('o.title')}</h1>

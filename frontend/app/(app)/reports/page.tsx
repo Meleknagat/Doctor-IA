@@ -30,7 +30,7 @@ function ReportList() {
       <PageHeader eyebrow={profile?.display_name} title={t('r.title')} />
       <Card>
         {list.error ? <div className="p-5"><ErrorBox error={list.error} onRetry={list.reload} /></div> : list.loading ? <Spinner /> : !list.data?.length ? (
-          <Empty icon={<FileStack className="size-6" />} action={<Link href="/consultation"><Button>{t('l.cta')}</Button></Link>}>{t('r.none')}</Empty>
+          <Empty scene="reports" action={<Link href="/consultation"><Button>{t('l.cta')}</Button></Link>}>{t('r.none')}</Empty>
         ) : (
           <ul className="divide-y divide-ink-900/8" data-testid="report-list">
             {list.data.map((r) => (
@@ -57,7 +57,7 @@ function ReportDetail({ id }: { id: string }) {
   const router = useRouter();
   const locale = useSession((s) => s.locale);
   const r = useApi<Report>(`/reports/${id}`);
-  const clinicians = useApi<{ id: string; display_name: string }[]>('/clinicians');
+  const clinicians = useApi<{ id: string; display_name: string; email: string }[]>('/clinicians');
   const [shareOpen, setShareOpen] = useState(false);
   const [clinician, setClinician] = useState('');
   const [message, setMessage] = useState('');
@@ -138,17 +138,25 @@ function ReportDetail({ id }: { id: string }) {
       <Modal open={shareOpen} onClose={() => setShareOpen(false)} title={t('r.share')}>
         <div className="flex flex-col gap-4">
           {activeShares.length > 0 && <p className="text-[13px] text-ink-500">{activeShares.map((s) => s.grantee).join(', ')}</p>}
-          <Field label={t('ap.with')}>{(fid) => (
-            <Select id={fid} value={clinician} onChange={(e) => setClinician(e.target.value)} data-testid="share-clinician">
-              <option value="">—</option>
-              {clinicians.data?.map((c) => <option key={c.id} value={c.id}>{c.display_name}</option>)}
-            </Select>
-          )}</Field>
+          <p className="text-sm text-ink-500">{t('r.clinician_directory')}</p>
+          {clinicians.loading ? <Spinner /> : clinicians.error ? <ErrorBox error={clinicians.error} onRetry={clinicians.reload} /> :
+            !clinicians.data?.length ? (
+              <p className="rounded-xl bg-bone-200/50 px-4 py-3 text-sm text-ink-600">
+                {t('r.no_clinicians')} <Link className="text-cyan-700 underline" href="/care-team">{t('p.open_care_team')}</Link>
+              </p>
+            ) : (
+              <Field label={t('ap.with')}>{(fid) => (
+                <Select id={fid} value={clinician} onChange={(e) => setClinician(e.target.value)} data-testid="share-clinician">
+                  <option value="">—</option>
+                  {clinicians.data?.map((c) => <option key={c.id} value={c.id}>{c.display_name} · {c.email}</option>)}
+                </Select>
+              )}</Field>
+            )}
           <Field label={t('r.message')} hint={t('c.optional')}>{(fid) => <Textarea id={fid} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={500} />}</Field>
           <ErrorBox error={err} />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setShareOpen(false)}>{t('c.cancel')}</Button>
-            <Button onClick={share} loading={busy} disabled={!clinician} data-testid="share-confirm">{t('r.share')}</Button>
+            <Button onClick={share} loading={busy} disabled={!clinician || !clinicians.data?.length} data-testid="share-confirm">{t('r.share')}</Button>
           </div>
         </div>
       </Modal>

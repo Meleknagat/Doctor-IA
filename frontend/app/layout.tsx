@@ -14,12 +14,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = { themeColor: '#0b1b2b', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#f5f9fc', width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr" dir="ltr" suppressHydrationWarning className={`${newsreader.variable} ${instrument.variable} ${plexArabic.variable} ${plexMono.variable}`}>
-      <body>
+      <body className="app-theme">
         <Providers>{children}</Providers>
       </body>
     </html>

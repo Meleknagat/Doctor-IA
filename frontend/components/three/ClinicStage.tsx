@@ -49,7 +49,7 @@ export function ClinicStage({ avatar, phase, onArrive, className = '', forceQual
   useEffect(() => { if (q === 'off' && phase !== 'reception') onArrive?.(); }, [q, phase, onArrive]);
 
   const fallback = <div className={className}><VoicePresence name={NAMES[avatar]} className="size-full" /></div>;
-  if (q === null) return <div className={`bg-[#e6eef6] ${className}`} />;
+  if (q === null) return <div className={`bg-[#eaf4fa] ${className}`} />;
   if (q === 'off') return fallback;
   return (
     <div className={className} data-quality={q}>
@@ -58,7 +58,7 @@ export function ClinicStage({ avatar, phase, onArrive, className = '', forceQual
         <ClinicScene avatar={avatar} phase={phase} quality={q} reducedMotion={reduced} onArrive={onArrive} onReady={ready} className="!absolute inset-0" />
       </GLBoundary>
       {progress < 100 && (
-        <div className="absolute inset-0 grid place-items-center bg-[#e6eef6] transition-opacity pointer-events-none" aria-live="polite">
+        <div className="absolute inset-0 grid place-items-center bg-[#eaf4fa] transition-opacity pointer-events-none" aria-live="polite">
           <div className="w-48">
             <div className="eyebrow text-ink-500 mb-2 text-center">{NAMES[avatar]} · {Math.round(progress)}%</div>
             <div className="h-px bg-ink-900/10"><div className="h-px bg-clay-500 transition-[width]" style={{ width: `${progress}%` }} /></div>

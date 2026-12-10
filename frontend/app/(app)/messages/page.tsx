@@ -172,7 +172,7 @@ export default function MessagesPage() {
                     </li>
                   ))}
                 </ul>
-              ) : <div data-testid="conversation-empty"><Empty>{t('msg.no_threads')}</Empty></div>}
+              ) : <div data-testid="conversation-empty"><Empty scene="messages">{t('msg.no_threads')}</Empty></div>}
           </div>
         </Card>
 
@@ -202,13 +202,13 @@ export default function MessagesPage() {
               )}
             </>
           ) : patient && !activeRelationships.length ? (
-            <Empty icon={<MessageCircle className="size-8" aria-hidden />} action={<Link href="/care-team"><Button variant="secondary">{t('msg.open_care_team')}</Button></Link>}>
+            <Empty scene="patients" action={<Link href="/care-team"><Button variant="secondary">{t('msg.open_care_team')}</Button></Link>}>
               {t('msg.no_relationship')}
             </Empty>
           ) : selectedConversationId && !selectedConversation ? (
             <Spinner />
           ) : (
-            <Empty>{t('msg.choose_thread')}</Empty>
+            <Empty scene="messages">{t('msg.choose_thread')}</Empty>
           )}
         </Card>
       </div>
